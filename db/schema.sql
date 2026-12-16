@@ -522,3 +522,48 @@ create table if not exists referee_log (
   corrected boolean not null default false
 );
 create index if not exists referee_log_ref on referee_log (referee_id);
+
+-- Platform: allow Nintendo Switch alongside PC, PlayStation and Xbox.
+alter table users drop constraint if exists users_platform_check;
+alter table users add constraint users_platform_check check (platform in ('pc', 'playstation', 'xbox', 'switch'));
+alter table competitions alter column platforms set default '{pc,playstation,xbox,switch}';
+
+-- Epic Games verification + Rocket League companion client integration.
+alter table users add column if not exists epic_id text;
+alter table users add column if not exists epic_username text;
+alter table users add column if not exists epic_verified_at timestamptz;
+create unique index if not exists users_epic_uniq on users (epic_id) where epic_id is not null;
+
+create table if not exists client_tokens (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users(id) on delete cascade,
+  label text not null default 'Windows Client',
+  token_hash text not null unique,
+  last_used_at timestamptz,
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists client_tokens_user on client_tokens (user_id, created_at desc);
+
+alter table matches add column if not exists lobby_name text;
+alter table matches add column if not exists lobby_password text;
+alter table matches add column if not exists lobby_region text;
+alter table matches add column if not exists live_state jsonb;
+alter table matches add column if not exists live_updated_at timestamptz;
+
+create table if not exists match_replays (
+  id uuid primary key default gen_random_uuid(),
+  match_id uuid not null references matches(id) on delete cascade,
+  uploader_id uuid references users(id) on delete set null,
+  replay_guid text not null,
+  game_number int,
+  map_name text not null default '',
+  duration_sec int,
+  home_goals int not null,
+  away_goals int not null,
+  player_stats jsonb not null default '[]',
+  raw_meta jsonb not null default '{}',
+  created_at timestamptz not null default now(),
+  unique (match_id, replay_guid)
+);
+create index if not exists match_replays_match on match_replays (match_id, created_at);

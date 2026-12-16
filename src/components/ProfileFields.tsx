@@ -22,12 +22,13 @@ export async function ProfileFields({ u }: { u?: Partial<User> }) {
           <option value="pc">PC (Epic / Steam)</option>
           <option value="playstation">PlayStation</option>
           <option value="xbox">Xbox</option>
+          <option value="switch">Nintendo Switch</option>
         </select>
       </label>
       <label className="field">
         <span>Rocket League ID</span>
         <input className="input" name="rl_id" required minLength={2} maxLength={64} defaultValue={u?.rl_id} />
-        <small>{t("Epic ID, PSN ID или Xbox Gamertag. Один аккаунт — одна регистрация.")}</small>
+        <small>{t("Epic ID, PSN ID, Xbox Gamertag или Nintendo ID. Один аккаунт — одна регистрация.")}</small>
       </label>
       <label className="field full">
         <span>{t("Контакт для связи")}</span>

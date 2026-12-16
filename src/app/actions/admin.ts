@@ -53,7 +53,7 @@ export async function saveCompetition(fd: FormData) {
     const kind = oneOf(fd, "kind", "Тип", ["league", "cup"] as const);
     const mode = oneOf(fd, "mode", "Режим", ["1v1", "2v2"] as const);
     const format = oneOf(fd, "format", "Формат", ["groups_knockout", "knockout", "round_robin"] as const);
-    const platforms = ["pc", "playstation", "xbox"].filter((p) => fd.getAll("platforms").includes(p));
+    const platforms = ["pc", "playstation", "xbox", "switch"].filter((p) => fd.getAll("platforms").includes(p));
     if (!platforms.length) throw new FormError("Выберите хотя бы одну платформу");
     const tiebreakers = String(fd.get("tiebreakers") ?? "")
       .split(",")
@@ -68,6 +68,16 @@ export async function saveCompetition(fd: FormData) {
 
     const noshow = int(fd, "noshow_minutes", "Ожидание соперника, минут", 0, 120);
     const seasonDays = int(fd, "season_days", "Длительность сезона, дней", 0, 365);
+    const capacity = int(fd, "capacity", "Максимум участников", 2, 256);
+    const groupCount = int(fd, "group_count", "Количество групп", 1, 16);
+    const qualifiersPerGroup = int(fd, "qualifiers_per_group", "Выходят из группы", 1, 16);
+    if (format === "groups_knockout") {
+      if (capacity < groupCount * 2) throw new FormError("Для {g} групп нужно минимум {min} участников", { g: groupCount, min: groupCount * 2 });
+      const minGroupSize = Math.floor(capacity / groupCount);
+      if (qualifiersPerGroup >= minGroupSize) {
+        throw new FormError("Из группы на {size} участников не могут выйти {q}: уменьшите число выходящих или групп", { size: minGroupSize, q: qualifiersPerGroup });
+      }
+    }
     const v = {
       name,
       kind,
@@ -75,7 +85,7 @@ export async function saveCompetition(fd: FormData) {
       format,
       season: str(fd, "season", "Сезон", { optional: true, max: 60 }),
       description: str(fd, "description", "Описание", { optional: true, max: 4000 }),
-      capacity: int(fd, "capacity", "Максимум участников", 2, 256),
+      capacity,
       registration_deadline: deadline,
       start_at: start,
       timezone,
@@ -83,8 +93,8 @@ export async function saveCompetition(fd: FormData) {
       platforms,
       require_approval: bool(fd, "require_approval"),
       checkin_required: bool(fd, "checkin_required"),
-      group_count: int(fd, "group_count", "Количество групп", 1, 16),
-      qualifiers_per_group: int(fd, "qualifiers_per_group", "Выходят из группы", 1, 16),
+      group_count: groupCount,
+      qualifiers_per_group: qualifiersPerGroup,
       seeded_draw: bool(fd, "seeded_draw"),
       double_round_robin: bool(fd, "double_round_robin"),
       third_place: bool(fd, "third_place"),

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Icon } from "@/components/Icon";
 import type { Match, Competition, GroupTable } from "@/lib/data";
-import { MATCH_STATUS_LABELS, COMP_STATUS_LABELS, KIND_LABELS, FORMAT_LABELS, fmtDateTime, fmtDate, fmtMoney, groupLabel, scoreOf } from "@/lib/format";
+import { MATCH_STATUS_LABELS, COMP_STATUS_LABELS, KIND_LABELS, FORMAT_LABELS, effectiveCompStatus, fmtDateTime, fmtDate, fmtMoney, groupLabel, scoreOf } from "@/lib/format";
 import { getT } from "@/lib/i18n/server";
 import type { T } from "@/lib/i18n/core";
 import { CupIcon, LeagueIcon } from "./Art";
@@ -31,10 +31,11 @@ export async function MatchStatusBadge({ status }: { status: Match["status"] }) 
   return <span className={`badge ${cls}`}>{t(MATCH_STATUS_LABELS[status])}</span>;
 }
 
-export async function CompStatusBadge({ status }: { status: Competition["status"] }) {
+export async function CompStatusBadge({ status, deadline }: { status: Competition["status"]; deadline?: string | Date | null }) {
   const t = await getT();
-  const cls = { draft: "dim", registration: "ok", closed: "warn", in_progress: "", playoffs: "gold", finished: "dim" }[status];
-  return <span className={`badge ${cls}`}>{t(COMP_STATUS_LABELS[status])}</span>;
+  const s = deadline !== undefined ? effectiveCompStatus({ status, registration_deadline: deadline }) : status;
+  const cls = { draft: "dim", registration: "ok", closed: "warn", in_progress: "", playoffs: "gold", finished: "dim" }[s];
+  return <span className={`badge ${cls}`}>{t(COMP_STATUS_LABELS[s])}</span>;
 }
 
 export function roundName(t: T, round: number, rounds: number, stage: "knockout" | "third_place" = "knockout"): string {
@@ -291,7 +292,7 @@ export async function CompetitionRow({ c }: { c: Competition & { active_count?: 
           {prize && <span style={{ color: "var(--gold)" }}>{t("Призовой фонд: {amount}", { amount: prize })}</span>}
         </span>
       </span>
-      <CompStatusBadge status={c.status} />
+      <CompStatusBadge status={c.status} deadline={c.registration_deadline} />
     </Link>
   );
 }

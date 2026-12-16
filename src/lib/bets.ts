@@ -7,11 +7,11 @@ import { winChance } from "./engine/odds.ts";
 import { matchRewards } from "./engine/bets.ts";
 
 type BetMatch = {
-  id: string; competition_id: string; status: string; is_bye: boolean; scheduled_at: Date | null;
+  id: string; competition_id: string; status: string; is_bye: boolean; scheduled_at: Date | null; play_by: Date | null;
   home_entry_id: string | null; away_entry_id: string | null; winner_entry_id: string | null; referee_user_id: string | null;
 };
 
-const MATCH_FIELDS = "id, competition_id, status, is_bye, scheduled_at, home_entry_id, away_entry_id, winner_entry_id, referee_user_id";
+const MATCH_FIELDS = "id, competition_id, status, is_bye, scheduled_at, play_by, home_entry_id, away_entry_id, winner_entry_id, referee_user_id";
 
 /** Coin rewards for a correct call on each side, from the current ratings. */
 export async function oddsOf(m: Pick<BetMatch, "competition_id" | "home_entry_id" | "away_entry_id">, c?: Queryable) {
@@ -24,8 +24,9 @@ export async function oddsOf(m: Pick<BetMatch, "competition_id" | "home_entry_id
 /** Why a player can't predict this match (or null if they can). */
 async function closedReason(m: BetMatch, userId: string, c?: Queryable) {
   if (m.is_bye || !m.home_entry_id || !m.away_entry_id) return "На этот матч прогнозы не принимаются";
-  if (["completed", "under_review"].includes(m.status)) return "Прогнозы на этот матч закрыты";
+  if (["completed", "under_review", "live", "postponed"].includes(m.status)) return "Прогнозы на этот матч закрыты";
   if (m.scheduled_at && new Date(m.scheduled_at).getTime() <= Date.now()) return "Матч уже начался — прогнозы закрыты";
+  if (m.play_by && new Date(m.play_by).getTime() <= Date.now()) return "Срок тура истёк — прогнозы закрыты";
   const reported = await one("select 1 from match_reports where match_id = $1 and status = 'pending'", [m.id], c);
   if (reported) return "Прогнозы на этот матч закрыты";
   if (m.referee_user_id === userId) return "Судья матча не может делать прогноз";

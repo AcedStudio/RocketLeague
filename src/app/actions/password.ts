@@ -1,9 +1,9 @@
 "use server";
 
 import { requireAdmin, createSession } from "@/lib/auth";
-import { resetToTemp, resetLink, consumeResetToken } from "@/lib/password-reset";
+import { resetToTemp, resetLink, consumeResetToken, requestSelfReset } from "@/lib/password-reset";
 import { FormError } from "@/lib/errors";
-import { guard, str, ok } from "@/lib/forms";
+import { guard, str, email as emailField, ok } from "@/lib/forms";
 import { getT } from "@/lib/i18n/server";
 
 export type ResetState = { nickname?: string; password?: string; link?: string; error?: string } | null;
@@ -34,4 +34,13 @@ export async function applyResetAction(fd: FormData) {
   });
   await createSession(userId);
   ok("/me", "Пароль изменён");
+}
+
+/** Player: request a self-service reset link sent to linked Telegram / Discord DM. */
+export async function requestResetAction(fd: FormData) {
+  await guard("/reset", async () => {
+    const mail = emailField(fd);
+    await requestSelfReset(mail);
+  });
+  ok("/reset", "Если к этому email привязан Telegram или Discord, мы отправили туда ссылку для сброса пароля.");
 }

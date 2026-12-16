@@ -102,6 +102,23 @@ export type Match = {
   home_checkin_at: Date | null;
   away_checkin_at: Date | null;
   completed_at?: Date | null;
+  lobby_name?: string | null;
+  lobby_password?: string | null;
+  lobby_region?: string | null;
+  live_state?: {
+    gameNumber?: number;
+    clock?: string;
+    isOT?: boolean;
+    homeGoals: number;
+    awayGoals: number;
+    homeSeries?: number;
+    awaySeries?: number;
+    arena?: string;
+    state?: string;
+    lastEvent?: string;
+    updatedAt?: string;
+  } | null;
+  live_updated_at?: Date | null;
 };
 
 export type Group = { id: string; name: string; position: number; entry_ids: string[] };

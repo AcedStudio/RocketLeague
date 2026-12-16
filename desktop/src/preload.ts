@@ -1,0 +1,24 @@
+import { contextBridge, ipcRenderer } from "electron";
+import type { ClientConfig } from "./types";
+
+contextBridge.exposeInMainWorld("rlClient", {
+  getState: () => ipcRenderer.invoke("state:get"),
+  refresh: () => ipcRenderer.invoke("state:refresh"),
+  authBrowser: () => ipcRenderer.invoke("auth:browser"),
+  authToken: (token: string) => ipcRenderer.invoke("auth:token", token),
+  logout: () => ipcRenderer.invoke("auth:logout"),
+  updateConfig: (patch: Partial<ClientConfig>) => ipcRenderer.invoke("config:update", patch),
+  pickReplayDir: () => ipcRenderer.invoke("config:pickReplayDir"),
+  checkIn: (matchId: string) => ipcRenderer.invoke("match:checkin", matchId),
+  ensureLobby: (matchId: string, custom?: { name?: string; password?: string; region?: string }) =>
+    ipcRenderer.invoke("match:lobby", matchId, custom),
+  uploadReplay: (matchId: string, swapTeams?: boolean) => ipcRenderer.invoke("match:uploadReplay", matchId, swapTeams),
+  rconConnect: () => ipcRenderer.invoke("rcon:connect"),
+  rconSend: (cmd: string) => ipcRenderer.invoke("rcon:send", cmd),
+  openExternal: (url: string) => ipcRenderer.invoke("shell:open", url),
+  onState: (fn: (payload: unknown) => void) => {
+    const listener = (_e: unknown, payload: unknown) => fn(payload);
+    ipcRenderer.on("state:update", listener);
+    return () => ipcRenderer.removeListener("state:update", listener);
+  },
+});

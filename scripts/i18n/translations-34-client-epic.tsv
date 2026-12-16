@@ -1,0 +1,62 @@
+Epic Games {name} подключён и подтверждён. Заполните профиль игрока, пароль можно не задавать.	Epic Games {name} ulandi va tasdiqlandi. O‘yinchi profilini to‘ldiring, parol kiritish shart emas.	Epic Games {name} is connected and verified. Complete your player profile — password is optional.
+Epic Games не подтвердил вход, попробуйте ещё раз	Epic Games kirishni tasdiqlamadi, qayta urinib ko‘ring	Epic Games did not confirm sign-in, please try again
+Epic Games отвязан	Epic Games uzildi	Epic Games unlinked
+Epic Games привязан и подтверждён	Epic Games ulandi va tasdiqlandi	Epic Games linked and verified
+Автоматический результат из .replay ({player})	.replay fayldan avtomatik natija ({player})	Automatic result from .replay ({player})
+Автоотчёт из .replay (RL Champ Client)	.replay fayldan avtomatik hisobot (RL Champ Client)	Auto-report from .replay (RL Champ Client)
+Войти через Epic Games	Epic Games orqali kirish	Sign in with Epic Games
+Вход и привязка через Epic Games будут доступны после настройки EPIC_CLIENT_ID и EPIC_CLIENT_SECRET.	Epic Games orqali kirish va ulash EPIC_CLIENT_ID hamda EPIC_CLIENT_SECRET sozlangandan keyin mavjud bo‘ladi.	Epic Games sign-in and linking will become available once EPIC_CLIENT_ID and EPIC_CLIENT_SECRET are configured.
+Вход через Epic Games ещё не настроен	Epic Games orqali kirish hali sozlanmagan	Epic Games sign-in is not configured yet
+Вход через Epic Games отменён	Epic Games orqali kirish bekor qilindi	Epic Games sign-in cancelled
+Вы вошли как {nick}. Программа получит доступ к вашим турнирным матчам, чек-ину, автозагрузке .replay и эфиру.	Siz {nick} sifatida kirdingiz. Dastur turnir o‘yinlaringiz, chek-in, .replay avto-yuklash va jonli efirga kirish huquqini oladi.	Signed in as {nick}. The app will access your tournament matches, check-in, automatic .replay uploads, and live telemetry.
+Доступ программы отозван	Dastur ruxsati bekor qilindi	Client access revoked
+Загружен .replay игры #{n}: {h}:{a}	#{n}-o‘yin .replay fayli yuklandi: {h}:{a}	Uploaded .replay for game #{n}: {h}:{a}
+Зайдите в Rocket League → Играть → Закрытый матч → Войти по имени/паролю, или используйте RL Champ Client.	Rocket League → Play → Private Match → Join Private Match bo‘limiga kiring yoki RL Champ Client dasturidan foydalaning.	Open Rocket League → Play → Private Match → Join Private Match, or use RL Champ Client.
+Зарегистрироваться через Epic Games	Epic Games orqali ro‘yxatdan o‘tish	Sign up with Epic Games
+Имя комнаты	Xona nomi	Lobby Name
+Комната: {name} · Пароль: {pass}	Xona: {name} · Parol: {pass}	Lobby: {name} · Password: {pass}
+Лобби матча: {name} / {pass}	O‘yin lobbisi: {name} / {pass}	Match lobby: {name} / {pass}
+Матч #{n}: данные приватного лобби	O‘yin #{n}: yopiq lobbi ma’lumotlari	Match #{n}: private lobby details
+Матч уже завершён	O‘yin allaqachon tugagan	Match is already completed
+Неверные параметры подключения клиента	Dastur ulanish parametrlari noto‘g‘ri	Invalid client link parameters
+Неверный идентификатор реплея	Replay identifikatori noto‘g‘ri	Invalid replay GUID
+Неверный идентификатор токена	Token identifikatori noto‘g‘ri	Invalid token ID
+Необязательно: можно входить через привязанный сервис	Majburiy emas: ulangan xizmat orqali kirishingiz mumkin	Optional: you can sign in with your linked account
+Нет доступа к этому матчу	Bu o‘yinga ruxsat yo‘q	No access to this match
+Отвязать Epic Games?	Epic Games uzilsinmi?	Unlink Epic Games?
+Откройте эту страницу из кнопки «Войти через браузер» в программе RL Champ Client.	Bu sahifani RL Champ Client dasturidagi «Brauzer orqali kirish» tugmasidan oching.	Open this page from the "Sign in via browser" button inside RL Champ Client.
+Отозвать доступ этого клиента?	Bu dastur ruxsati bekor qilinsinmi?	Revoke access for this client?
+Пасы	Paslar	Assists
+Подключаем…	Ulanmoqda…	Connecting…
+Подключение RL Champ Client	RL Champ Client ulanishi	Connect RL Champ Client
+Подключение программы	Dasturni ulash	Connect desktop app
+Подтвердите аккаунт Epic Games, чтобы исключить фейки и автоматически сверять участников в .replay.	Feyklarni oldini olish va .replay ichidagi o‘yinchilarni avtomatik tekshirish uchun Epic Games akkauntingizni tasdiqlang.	Verify your Epic Games account to prevent smurfs/fakes and auto-match players in .replay files.
+Приватное лобби Rocket League	Rocket League yopiq lobbisi	Rocket League Private Match
+Привязать Epic Games	Epic Games ulash	Link Epic Games
+Программа для Windows: автозагрузка .replay, live-счёт через BakkesMod SOS и управление лобби.	Windows dasturi: .replay avto-yuklash, BakkesMod SOS orqali jonli hisob va lobbi boshqaruvi.	Windows app: auto .replay upload, live scores via BakkesMod SOS, and lobby management.
+Разрешить подключение	Ulanishga ruxsat berish	Authorize client
+Регион	Hudud	Region
+Сейвы	Seyvlar	Saves
+Серия завершена и официально утверждена по .replay	Seriya yakunlandi va .replay bo‘yicha rasman tasdiqlandi	Series completed and officially confirmed from .replay
+Создать токен вручную	Tokenni qo‘lda yaratish	Generate manual token
+Статистика игр (.replay)	O‘yinlar statistikasi (.replay)	Game statistics (.replay)
+Счёт игры из реплея некорректен (в Rocket League не может быть ничьей)	Replay hisobi noto‘g‘ri (Rocket League’da durang bo‘lmaydi)	Replay game score is invalid (Rocket League matches cannot tie)
+Токен создан	Token yaratildi	Token created
+Удары	Zarbalar	Shots
+Этот Epic Games аккаунт уже привязан к другому профилю	Bu Epic Games akkaunti allaqachon boshqa profilga ulangan	This Epic Games account is already linked to another profile
+
+Epic Games (OAuth2 Basic Profile): только уникальный идентификатор аккаунта (Account ID) и отображаемое имя (Display Name) при добровольном входе или привязке профиля. Мы не получаем пароль, email, список друзей или платёжные данные Epic Games.	Epic Games (OAuth2 Basic Profile): faqat akkauntning noyob identifikatori (Account ID) va ko‘rinadigan nomi (Display Name) — ixtiyoriy kirish yoki profilni ulashda. Biz Epic Games paroli, emaili, do‘stlar ro‘yxati yoki to‘lov ma’lumotlarini olmaymiz.	Epic Games (OAuth2 Basic Profile): only your unique Account ID and Display Name when you choose to sign in or link your account. We never access your Epic password, email, friends list, or payment details.
+Автоматическая сверка участников, расчёт рейтинга ELO, публикация таблиц, карточек игроков и результатов матчей.	Ishtirokchilarni avtomatik tekshirish, ELO reytingini hisoblash, jadvallar, o‘yinchi kartochkalari va o‘yin natijalarini ko‘rsatish.	Matching players automatically, calculating ELO ratings, and publishing brackets, player cards, and match results.
+Вы можете в любой момент отвязать аккаунт Epic Games, Discord или Telegram на странице своего профиля.	Istalgan vaqtda profil sahifangizda Epic Games, Discord yoki Telegram akkauntingizni uzib qo‘yishingiz mumkin.	You can unlink your Epic Games, Discord, or Telegram account at any time from your profile page.
+Для полного удаления аккаунта и всех связанных данных напишите организаторам через раздел контактов.	Akkaunt va unga bog‘liq barcha ma’lumotlarni to‘liq o‘chirish uchun aloqa bo‘limi orqali tashkilotchilarga murojaat qiling.	To request full deletion of your account and associated data, contact the organizers via the contacts page.
+Как мы используем данные	Ma’lumotlardan qanday foydalanamiz	How We Use Data
+Какие данные мы собираем	Qanday ma’lumotlarni to‘playmiz	Data We Collect
+Конфиденциальность	Maxfiylik	Privacy
+Мы не продаём и не передаём персональные данные третьим лицам для рекламы или маркетинга.	Biz shaxsiy ma’lumotlarni reklama yoki marketing maqsadlarida uchinchi tomonlarga sotmaymiz va bermaymiz.	We do not sell or share your personal data with third parties for advertising or marketing.
+Настоящая политика объясняет, какие данные собирает платформа RL Championship (rlchamp.uz) и как они используются при участии в турнирах по Rocket League.	Ushbu siyosat RL Championship (rlchamp.uz) platformasi qanday ma’lumotlarni to‘plashini va ulardan Rocket League turnirlarida qanday foydalanilishini tushuntiradi.	This policy explains what data the RL Championship platform (rlchamp.uz) collects and how it is used when participating in Rocket League tournaments.
+Отзыв доступа и удаление данных	Ruxsatni bekor qilish va ma’lumotlarni o‘chirish	Revoking Access and Deleting Data
+Подтверждение подлинности игроков и защита турниров от фейковых аккаунтов.	O‘yinchilarning haqiqiyligini tasdiqlash va turnirlarni soxta akkauntlardan himoya qilish.	Verifying player identities and protecting tournaments against fake or duplicate accounts.
+Политика конфиденциальности	Maxfiylik siyosati	Privacy Policy
+Профиль игрока: игровой ник, платформа (PC, PlayStation, Xbox, Nintendo Switch) и по желанию привязанные аккаунты Discord или Telegram для уведомлений и связи по матчам.	O‘yinchi profili: o‘yin niki, platforma (PC, PlayStation, Xbox, Nintendo Switch) va xohishingizga ko‘ra bildirishnomalar hamda o‘yinlar bo‘yicha aloqa uchun ulangan Discord yoki Telegram akkauntlari.	Player profile: in-game nickname, platform (PC, PlayStation, Xbox, Nintendo Switch), and optionally linked Discord or Telegram accounts for match notifications and coordination.
+Технические cookie-файлы: используются исключительно для сохранения авторизованной сессии и выбранного языка сайта.	Texnik cookie fayllar: faqat tizimga kirish sessiyasini va tanlangan sayt tilini saqlash uchun ishlatiladi.	Essential cookies: used strictly to maintain your authenticated session and selected site language.
+Турнирная статистика и .replay: результаты матчей, заголовки файлов .replay и live-состояние игры, переданные через RL Champ Client или сайт.	Turnir statistikasi va .replay: o‘yin natijalari, .replay fayl sarlavhalari hamda RL Champ Client yoki sayt orqali yuborilgan jonli holat.	Tournament stats and .replay: match results, .replay file headers, and live match telemetry submitted through RL Champ Client or the website.

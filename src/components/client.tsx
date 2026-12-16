@@ -149,20 +149,20 @@ export function MobileMenu({ groups, authed, admin }: { groups: { title: string;
       {open && <div className="mnav-scrim" onClick={() => setOpen(false)} aria-hidden="true" />}
       <nav id="mobile-nav" className="mobile-nav" data-open={open} aria-label={t("Меню")} onClick={() => setOpen(false)}>
         <span className="mnav-handle" aria-hidden />
+        <div className="mnav-lang" style={{ borderTop: 0, paddingTop: 0, paddingBottom: 8, borderBottom: "1px solid var(--line)" }} onClick={(e) => e.stopPropagation()}>
+          <span className="small faint">{t("Язык")}</span>
+          <LangSwitch />
+        </div>
+        <div className="mnav-group">
+          <span className="mnav-title">{t("Аккаунт")}</span>
+          <div className="mnav-grid">{account.map(tile)}</div>
+        </div>
         {groups.map((g) => (
           <div key={g.title} className="mnav-group">
             <span className="mnav-title">{g.title}</span>
             <div className="mnav-grid">{g.links.map(tile)}</div>
           </div>
         ))}
-        <div className="mnav-group">
-          <span className="mnav-title">{t("Аккаунт")}</span>
-          <div className="mnav-grid">{account.map(tile)}</div>
-        </div>
-        <div className="mnav-lang" onClick={(e) => e.stopPropagation()}>
-          <span className="small faint">{t("Язык")}</span>
-          <LangSwitch />
-        </div>
       </nav>
     </>
   );

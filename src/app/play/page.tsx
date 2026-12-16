@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getUser } from "@/lib/auth";
 import { getT } from "@/lib/i18n/server";
 import { listCompetitions } from "@/lib/data";
+import { isRegistrationOpen } from "@/lib/format";
 import { Icon } from "@/components/Icon";
 import { CompetitionRow } from "@/components/ui";
 import { TodayPanel } from "@/components/TodayPanel";
@@ -15,7 +16,7 @@ export async function generateMetadata() {
 
 export default async function Play() {
   const [t, user, comps] = await Promise.all([getT(), getUser(), listCompetitions()]);
-  const open = comps.filter((c) => c.status === "registration");
+  const open = comps.filter((c) => isRegistrationOpen(c));
   const running = comps.filter((c) => ["in_progress", "playoffs"].includes(c.status));
   const quick = [
     { href: "/duels", icon: "ui-duels", label: t("Бросить вызов"), hint: t("Сыграть 1 на 1 с любым игроком") },

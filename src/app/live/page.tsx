@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getT } from "@/lib/i18n/server";
 import { type SP } from "@/components/ui";
 import { AutoRefresh, TimeTo } from "@/components/client";
+import { LiveSync } from "@/components/LiveSync";
 import { Icon } from "@/components/Icon";
 import { liveBoard, liveFeed, type LiveMatch } from "@/lib/live";
 import { renderStored, scoreOf, fmtDateTime } from "@/lib/format";
@@ -18,8 +19,10 @@ function MatchTile({ m, tz, t }: { m: LiveMatch; tz: string; t: T }) {
   const [h, a] = m.state === "final" ? scoreOf(m) : [null, null];
   const homeWin = m.state === "final" && m.winner_entry_id === m.home_entry_id;
   const awayWin = m.state === "final" && m.winner_entry_id === m.away_entry_id;
+  const ls = m.live_state;
+  const liveFresh = m.live_updated_at && Date.now() - new Date(m.live_updated_at).getTime() < 30 * 60_000;
   return (
-    <Link href={`/match/${m.id}`} className={`lm lm-${m.state}`}>
+    <Link href={`/match/${m.id}`} className={`lm lm-${m.state}`} data-match-id={m.id}>
       <div className="lm-top">
         {m.state === "live" && <span className="lm-badge live"><i className="live-dot" /> LIVE</span>}
         {m.state === "final" && <span className="lm-badge final">{m.forfeit ? t("ТП") : "FT"}</span>}
@@ -37,6 +40,9 @@ function MatchTile({ m, tz, t }: { m: LiveMatch; tz: string; t: T }) {
         <span className="lm-score num">{m.state === "final" && !m.forfeit ? `${h} : ${a}` : "vs"}</span>
         <span className={`lm-name right${awayWin ? " win" : homeWin ? " lose" : ""}`}>{m.away_name}</span>
       </div>
+      <div className="live-tel num" data-live-tel hidden={!(ls && liveFresh)}>
+        {ls && liveFresh ? `${ls.gameNumber ? `G${ls.gameNumber}` : "LIVE"} · ${ls.homeGoals} : ${ls.awayGoals}${ls.clock ? ` · ${ls.isOT ? "+" : ""}${ls.clock}` : ""}` : ""}
+      </div>
       {m.referee_name && (
         <span className="lm-ref small faint">
           <Icon name="ui-referee" size={13} /> {m.referee_name}
@@ -53,8 +59,14 @@ export default async function LivePage({ searchParams }: { searchParams: SP }) {
   const [board, feed] = await Promise.all([liveBoard(), liveFeed()]);
   const liveNow = board.reduce((n, b) => n + b.matches.filter((m) => m.state === "live").length, 0);
 
+  const initialTel = board
+    .flatMap((b) => b.matches)
+    .filter((m) => m.live_state)
+    .map((m) => ({ id: m.id, status: m.status, home_wins: m.home_wins, away_wins: m.away_wins, live_state: m.live_state ?? null }));
+
   return (
     <div className={`wrap section stack-lg live-page${stream ? " stream" : ""}`}>
+      <LiveSync initial={initialTel} />
       <header className="live-head">
         <div>
           <p className="eyebrow">{t("Прямой эфир")}</p>

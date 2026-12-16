@@ -4,7 +4,7 @@ import Link from "next/link";
 import { dbConfigured, one, q } from "@/lib/db";
 import { getFeaturedCompetition, listCompetitions, getAnnouncements, entryCounts, getMatches, getSettings } from "@/lib/data";
 import { getUser } from "@/lib/auth";
-import { FORMAT_LABELS, KIND_LABELS, fmtDate, fmtMoney } from "@/lib/format";
+import { FORMAT_LABELS, KIND_LABELS, isRegistrationOpen, fmtDate, fmtMoney } from "@/lib/format";
 import { Countdown } from "@/components/client";
 import { CompetitionRow, CompStatusBadge, Flash, MatchCard, SetupNotice, type SP } from "@/components/ui";
 import { getT } from "@/lib/i18n/server";
@@ -71,7 +71,7 @@ export default async function Home({ searchParams }: { searchParams: SP }) {
               <>
                 <div className="stack" style={{ gap: 14, minWidth: 0 }}>
                   <div className="row">
-                    <CompStatusBadge status={featured.status} />
+                    <CompStatusBadge status={featured.status} deadline={featured.registration_deadline} />
                     <span className="badge plain">
                       {t(KIND_LABELS[featured.kind])} · {featured.mode}
                     </span>
@@ -106,7 +106,7 @@ export default async function Home({ searchParams }: { searchParams: SP }) {
                     </div>
                   )}
                   <div className="row">
-                    {featured.status === "registration" ? (
+                    {isRegistrationOpen(featured) ? (
                       <Link href={`/c/${featured.slug}/register`} className="btn btn-gold btn-lg">
                         {t("Зарегистрироваться")}
                       </Link>

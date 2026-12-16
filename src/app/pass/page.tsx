@@ -8,7 +8,7 @@ import { SubmitButton, ScrollToMark } from "@/components/client";
 import { Icon } from "@/components/Icon";
 import { Nick, Avatar } from "@/components/Badge";
 import { Finisher } from "@/components/Finisher";
-import { Coin, rarityClass } from "@/components/shop";
+import { Coin, rarityClass, RARITY_LABEL } from "@/components/shop";
 import { passState, questsState, checkinDays, type QuestState } from "@/lib/pass";
 import { TIER_XP, PASS_XP, tashkentDay, streakOf, streakBonus, rewardRef, type Reward } from "@/lib/engine/pass";
 import { findItem, iconOf, bannerClass, CRATES, RARITY_NAME } from "@/lib/engine/shop";
@@ -32,7 +32,10 @@ function RewardArt({ reward, nick, t }: { reward: Reward; nick: string; t: T }) 
     return (
       <>
         <span className="rw-art"><Icon name="r-coins" size={46} /></span>
-        <span className="rw-name num">{reward.coins} <Coin size={13} /></span>
+        <span className="rw-name num" title={t("{n} монет", { n: reward.coins })}>
+          {reward.coins} <Coin size={13} />
+          <span className="sr-only"> {t("монет")}</span>
+        </span>
       </>
     );
   }
@@ -150,7 +153,7 @@ export default async function PassPage({ searchParams }: { searchParams: SP }) {
           <div className="reveal-text">
             <span className="eyebrow">{t("Новая награда")}</span>
             <b className="reveal-name">{got.name}</b>
-            <span className="it-rarity">{RARITY_NAME[got.rarity]}</span>
+            <span className="it-rarity">{t(RARITY_LABEL[got.rarity])}</span>
             <Link className="btn btn-sm btn-gold" href="/shop">{t("Надеть в магазине")}</Link>
           </div>
           <div className="reveal-art pass-reveal-art">
@@ -236,8 +239,8 @@ export default async function PassPage({ searchParams }: { searchParams: SP }) {
         </div>
         <div className="track">
           <div className="track-labels">
-            <span>Free</span>
-            <span className="gold">Elite</span>
+            <span>{t("Базовый")}</span>
+            <span className="gold">{t("Элит")}</span>
           </div>
           <div className="track-scroll">
             {st.rewards.map((r) => {

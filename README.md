@@ -17,8 +17,27 @@
 | `AUTH_SECRET` | Случайная строка ≥ 32 символов для подписи сессий |
 | `SUPERADMIN_EMAIL` | Email, который при регистрации получает роль супер-администратора |
 | `CRON_SECRET` | Секрет для ежедневных напоминаний о матчах (`/api/cron/reminders`) |
+| `EPIC_CLIENT_ID` | Client ID из Epic Games Developer Portal (OAuth2 `basic_profile`) |
+| `EPIC_CLIENT_SECRET` | Client Secret из Epic Games Developer Portal |
 
 Схема БД (`db/schema.sql`) применяется автоматически перед каждой сборкой (`npm run build`).
+
+## Настольная программа (`desktop/` — RL Champ Client)
+
+Клиент для Windows (Electron + TypeScript) в папке `desktop/`:
+- авторизация через сайт (`/client-link`) или вручную по токену из `/me`;
+- чек-ин и создание/копирование параметров приватного лобби Rocket League;
+- авто-мониторинг и бинарный разбор `.replay` (`TAGame\Demos`) с автоотправкой счёта и статистики;
+- мост к **BakkesMod SOS** (`ws://127.0.0.1:49122`) для live-табло на `/live` и `/live?stream=1`;
+- консоль **BakkesMod RCON** (`ws://127.0.0.1:9002`) для судей и организаторов.
+
+```bash
+cd desktop
+npm install
+npm test
+npm run start   # запуск в dev-режиме
+npm run dist    # сборка .exe (NSIS + portable в desktop/dist)
+```
 
 ## Роли
 

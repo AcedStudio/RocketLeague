@@ -69,7 +69,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     { title: t("Играть"), links: [PRIMARY[0], MORE[0], PRIMARY[1], PRIMARY[3]] },
     { title: t("Сообщество"), links: [PRIMARY[2], MORE[1], MORE[2], MORE[3]] },
     { title: t("Награды"), links: [MORE[4], MORE[5], MORE[6], MORE[7], MORE[8]] },
-    { title: t("Помощь"), links: [MORE[9], { href: "/faq", label: t("Контакты"), icon: "ui-bell" }] },
+    { title: t("Помощь"), links: [MORE[9], { href: "/faq", label: t("Вопросы и ответы"), icon: "ui-bell" }, { href: "/contacts", label: t("Контакты"), icon: "ui-bell" }] },
   ];
   const me = user && dbConfigured()
     ? await one<{ n: number; avatar: string | null }>(
@@ -168,7 +168,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               {settings.contact_email && <a href={`mailto:${settings.contact_email}`}>{settings.contact_email}</a>}
               <Link href="/events">{t("События")}</Link>
               <Link href="/rules">{t("Правила")}</Link>
-              <Link href="/faq">{t("Контакты")}</Link>
+              <Link href="/faq">FAQ</Link>
+              <Link href="/contacts">{t("Контакты")}</Link>
+              <Link href="/privacy">{t("Конфиденциальность")}</Link>
             </span>
           </div>
         </footer>

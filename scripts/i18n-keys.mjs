@@ -1,6 +1,7 @@
 // Collects every Russian UI string (the i18n keys) from the source tree.
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const SKIP = new Set(["i18n", "engine"]);
 function walk(dir, out = []) {
@@ -13,7 +14,7 @@ function walk(dir, out = []) {
   return out;
 }
 
-export function collectKeys(root = new URL("../src", import.meta.url).pathname) {
+export function collectKeys(root = fileURLToPath(new URL("../src", import.meta.url))) {
   const keys = new Set();
   for (const file of walk(root)) {
     const src = readFileSync(file, "utf8")
@@ -49,7 +50,7 @@ export function collectKeys(root = new URL("../src", import.meta.url).pathname) 
   return [...keys].sort();
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const keys = collectKeys();
   console.log(JSON.stringify(keys, null, 1));
   console.error(`${keys.length} keys`);

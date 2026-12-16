@@ -49,8 +49,8 @@ export default async function Player({ params }: { params: Promise<{ id: string 
   const t = await getT();
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const u = await one<{ id: string; rl_nickname: string; platform: string; created_at: Date; equipped_badge: string | null; name_color: string | null; banner: string | null; avatar: string | null }>(
-    "select id, rl_nickname, platform, created_at, equipped_badge, name_color, banner, avatar from users where id = $1",
+  const u = await one<{ id: string; rl_nickname: string; platform: string; created_at: Date; equipped_badge: string | null; name_color: string | null; banner: string | null; avatar: string | null; epic_username: string | null; epic_verified_at: Date | null }>(
+    "select id, rl_nickname, platform, created_at, equipped_badge, name_color, banner, avatar, epic_username, epic_verified_at from users where id = $1",
     [id],
   );
   if (!u) notFound();
@@ -126,6 +126,7 @@ export default async function Player({ params }: { params: Promise<{ id: string 
         </div>
         <p className="muted" style={{ marginTop: 8 }}>
           {PLATFORM_LABELS[u.platform]} · {t("на платформе с {date}", { date: fmtDate(u.created_at, "Asia/Tashkent", t) })}
+          {u.epic_verified_at && <> · <span className="badge ok plain">✓ Epic{u.epic_username ? `: ${u.epic_username}` : ""}</span></>}
           {duels.played > 0 && <> · <Icon name="ui-duels" size={14} /> {t("дуэли {w}–{l}", { w: duels.wins, l: duels.played - duels.wins })}</>}
         </p>
         {viewer && viewer.id !== id && (

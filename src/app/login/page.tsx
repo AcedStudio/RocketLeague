@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { login } from "../actions/auth";
 import { getUser } from "@/lib/auth";
 import { DiscordButton } from "@/components/DiscordButton";
+import { EpicButton } from "@/components/EpicButton";
+import { oauthConfigured } from "@/lib/discord";
 import { Flash, pick, type SP } from "@/components/ui";
 import { SubmitButton } from "@/components/client";
 import { getT } from "@/lib/i18n/server";
@@ -36,12 +38,15 @@ export default async function LoginPage({ searchParams }: { searchParams: SP }) 
             {t("Войти")}
           </SubmitButton>
           <DiscordButton mode="login" next={next} divider />
+          <EpicButton mode="login" next={next} divider={!oauthConfigured()} />
         </form>
         <p className="muted">
           {t("Нет аккаунта?")} <Link href={`/signup?next=${encodeURIComponent(next)}`}>{t("Создать")}</Link>
+          {" · "}
+          <Link href="/reset">{t("Забыли пароль?")}</Link>
         </p>
         <p className="small muted" style={{ marginTop: 4 }}>
-          {t("Забыли пароль? Войдите через Discord, если он привязан, или напишите администратору — он пришлёт ссылку для нового пароля.")}
+          {t("Если Telegram и Discord не привязаны, напишите администратору — он пришлёт одноразовую ссылку.")}
         </p>
       </div>
     </div>

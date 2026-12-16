@@ -40,7 +40,7 @@ export default async function CompLayout({ children, params }: { children: React
       <div className="comp-head">
         <div className="wrap">
           <div className="row">
-            <CompStatusBadge status={comp.status} />
+            <CompStatusBadge status={comp.status} deadline={comp.registration_deadline} />
             <span className="tag">{comp.mode}</span>
             <span className="small muted">
               {t(KIND_LABELS[comp.kind])} · {t(FORMAT_LABELS[comp.format])}

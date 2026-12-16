@@ -72,7 +72,7 @@ export function WrappedPlayer({ children, seconds = 6, labels }: { children: Rea
   };
 
   return (
-    <div className={`story${paused ? " is-paused" : ""}`}>
+    <div className={`story story-player${paused ? " is-paused" : ""}`}>
       <div className="story-bars">
         {slides.map((_, k) => (
           <span key={k}><i style={{ width: `${k < i ? 100 : k === i ? Math.round(t * 100) : 0}%` }} /></span>

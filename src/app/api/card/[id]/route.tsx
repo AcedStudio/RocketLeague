@@ -11,7 +11,7 @@ import { loadFont } from "@/lib/og";
 
 export const revalidate = 300;
 
-const PLATFORM_SHORT: Record<string, string> = { pc: "PC", playstation: "PS", xbox: "XB" };
+const PLATFORM_SHORT: Record<string, string> = { pc: "PC", playstation: "PS", xbox: "XB", switch: "SW" };
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -27,7 +27,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     ? `IF · ${t("Команда тура {n}", { n: card.inForm.round })}`
     : card.tier ? t(card.tier.name) : t("Калибровка {n}/{total}", { n: card.ratedGames, total: 5 });
   const titles = `${card.titles ? `🏆${card.titles > 1 ? `×${card.titles}` : ""}` : ""}${card.reigning.map((m) => ` 👑${m}`).join("")}`;
-  const text = `${card.nickname}${card.nickname.toUpperCase()}${tierName}0123456789 ×:/OVRATKDEFWINCLUFRMEXPPSXBC1v2`;
+  const text = `${card.nickname}${card.nickname.toUpperCase()}${tierName}0123456789 ×:/OVRATKDEFWINCLUFRMEXPPSXBSWC1v2`;
   const font = await loadFont("Unbounded", 800, text);
 
   const W = 400;

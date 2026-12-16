@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { checkResetToken } from "@/lib/password-reset";
-import { applyResetAction } from "@/app/actions/password";
+import { applyResetAction, requestResetAction } from "@/app/actions/password";
 import { Flash, pick, type SP } from "@/components/ui";
 import { SubmitButton } from "@/components/client";
 import { getT } from "@/lib/i18n/server";
@@ -14,7 +14,7 @@ export default async function Reset({ searchParams }: { searchParams: SP }) {
   const t = await getT();
   const sp = await searchParams;
   const token = pick(sp, "token");
-  const who = await checkResetToken(token);
+  const who = token ? await checkResetToken(token) : null;
   return (
     <div className="wrap section" style={{ maxWidth: 460 }}>
       <Flash sp={sp} />
@@ -33,13 +33,31 @@ export default async function Reset({ searchParams }: { searchParams: SP }) {
           </label>
           <SubmitButton className="btn">{t("Сохранить и войти")}</SubmitButton>
         </form>
-      ) : (
+      ) : token ? (
         <div className="lost" style={{ padding: "40px 0" }}>
           <div className="lost-code warn" aria-hidden>🔑</div>
           <h1>{t("Ссылка не работает")}</h1>
-          <p className="muted">{t("Ссылка устарела или уже использована — попросите администратора новую")}</p>
-          <Link className="btn" href="/login">{t("Ко входу")}</Link>
+          <p className="muted">{t("Ссылка устарела или уже использована — запросите новую или обратитесь к администратору")}</p>
+          <div className="row" style={{ justifyContent: "center" }}>
+            <Link className="btn" href="/reset">{t("Запросить новую")}</Link>
+            <Link className="btn btn-ghost" href="/login">{t("Ко входу")}</Link>
+          </div>
         </div>
+      ) : (
+        <form action={requestResetAction} className="panel stack">
+          <h1 style={{ fontSize: "1.8rem" }}>{t("Восстановление пароля")}</h1>
+          <p className="muted" style={{ margin: 0 }}>
+            {t("Введите email аккаунта — если к нему привязан Telegram или Discord, мы отправим туда одноразовую ссылку для сброса пароля.")}
+          </p>
+          <label className="field">
+            <span>Email</span>
+            <input className="input" type="email" name="email" required autoComplete="email" />
+          </label>
+          <SubmitButton className="btn">{t("Отправить ссылку")}</SubmitButton>
+          <p className="small muted" style={{ margin: 0 }}>
+            {t("Не привязывали Telegram или Discord?")} <Link href="/contacts">{t("Напишите организаторам")}</Link>
+          </p>
+        </form>
       )}
     </div>
   );

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+    <title>RL Champ Client</title>
+    <link rel="stylesheet" href="./app.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand">
+        <span class="logo">RL</span>
+        <div>
+          <strong>RL Champ Client</strong>
+          <small>Rocket League Tournament Bridge</small>
+        </div>
+      </div>
+      <div class="pills" id="statusPills"></div>
+      <div class="top-right" id="userBar"></div>
+    </header>
+
+    <main id="app"></main>
+    <script src="./renderer.js"></script>
+  </body>
+</html>

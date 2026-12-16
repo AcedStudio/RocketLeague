@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { signup } from "../actions/auth";
-import { getUser, getDiscordPending } from "@/lib/auth";
+import { getUser, getDiscordPending, getEpicPending } from "@/lib/auth";
 import { DiscordButton } from "@/components/DiscordButton";
+import { EpicButton } from "@/components/EpicButton";
 import { Flash, pick, type SP } from "@/components/ui";
 import { SubmitButton } from "@/components/client";
 import { ProfileFields } from "@/components/ProfileFields";
@@ -18,18 +19,24 @@ export default async function SignupPage({ searchParams }: { searchParams: SP })
   const sp = await searchParams;
   const next = pick(sp, "next") || "/competitions";
   if (await getUser()) redirect(next.startsWith("/") ? next : "/me");
-  const discord = await getDiscordPending();
+  const [discord, epic] = await Promise.all([getDiscordPending(), getEpicPending()]);
+  const linked = !!(discord || epic);
   return (
     <div className="wrap section" style={{ maxWidth: 720 }}>
       <div className="stack">
         <h1 style={{ fontSize: "2rem" }}>{t("Создать аккаунт")}</h1>
         <p className="muted measure">{t("Один аккаунт на игрока. После этого можно записаться в любую лигу или кубок в пару кликов.")}</p>
         <Flash sp={sp} />
-        {discord ? (
+        {discord && (
           <div className="flash flash-ok">{t("Discord {name} подключён. Заполните профиль игрока, пароль можно не задавать.", { name: discord.username })}</div>
-        ) : (
+        )}
+        {epic && (
+          <div className="flash flash-ok">{t("Epic Games {name} подключён и подтверждён. Заполните профиль игрока, пароль можно не задавать.", { name: epic.displayName })}</div>
+        )}
+        {!linked && (
           <div className="stack" style={{ gap: 10 }}>
             <DiscordButton mode="login" next={next} label={t("Зарегистрироваться через Discord")} />
+            <EpicButton mode="login" next={next} label={t("Зарегистрироваться через Epic Games")} />
           </div>
         )}
         <form action={signup} className="panel stack">
@@ -41,10 +48,18 @@ export default async function SignupPage({ searchParams }: { searchParams: SP })
             </label>
             <label className="field">
               <span>{t("Пароль")}</span>
-              <input className="input" type="password" name="password" required={!discord} minLength={8} autoComplete="new-password" />
-              <small>{discord ? t("Необязательно: можно входить через Discord") : t("Минимум 8 символов")}</small>
+              <input className="input" type="password" name="password" required={!linked} minLength={8} autoComplete="new-password" />
+              <small>{linked ? t("Необязательно: можно входить через привязанный сервис") : t("Минимум 8 символов")}</small>
             </label>
-            <ProfileFields u={discord ? { display_name: discord.displayName, contact: `Discord: ${discord.username}` } : undefined} />
+            <ProfileFields
+              u={{
+                display_name: discord?.displayName ?? epic?.displayName,
+                rl_nickname: epic?.displayName,
+                rl_id: epic?.displayName,
+                platform: epic ? "pc" : undefined,
+                contact: discord ? `Discord: ${discord.username}` : undefined,
+              }}
+            />
           </div>
           <SubmitButton className="btn btn-lg" pendingText={t("Создаём…")}>
             {t("Создать аккаунт")}

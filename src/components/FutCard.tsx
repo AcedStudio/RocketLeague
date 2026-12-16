@@ -29,7 +29,7 @@ export const STAT_LABELS: Record<StatKey, string> = {
   exp: "Опыт: сыгранные матчи",
 };
 
-const PLATFORM_SHORT: Record<string, string> = { pc: "PC", playstation: "PS", xbox: "XB" };
+const PLATFORM_SHORT: Record<string, string> = { pc: "PC", playstation: "PS", xbox: "XB", switch: "SW" };
 
 export async function FutCard({ card, size = "lg", link = false }: { card: PlayerCard; size?: "lg" | "sm"; link?: boolean }) {
   const t = await getT();

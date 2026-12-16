@@ -6,10 +6,11 @@ export default async function NotFound() {
   return (
     <div className="wrap section">
       <div className="lost">
-        <div className="lost-code" aria-hidden>
-          <span>4</span>
-          <span className="lost-ball" />
-          <span>4</span>
+        <div className="lost-code" aria-label="404">
+          <span className="sr-only">404</span>
+          <span aria-hidden="true">4</span>
+          <span className="lost-ball" aria-hidden="true" />
+          <span aria-hidden="true">4</span>
         </div>
         <h1>{t("Мяч улетел за пределы поля")}</h1>
         <p className="muted">{t("Такой страницы нет. Возможно, ссылка устарела или соревнование ещё не опубликовано.")}</p>

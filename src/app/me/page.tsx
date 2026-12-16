@@ -9,8 +9,12 @@ import Link from "next/link";
 import { requireUser, ROLE_LABELS } from "@/lib/auth";
 import { q } from "@/lib/db";
 import { ENTRY_STATUS_LABELS, PLATFORM_LABELS, fmtDateTime } from "@/lib/format";
-import { updateProfile, changePassword, logout, discordPrefs } from "../actions/auth";
+import { updateProfile, changePassword, logout, discordPrefs, epicUnlink } from "../actions/auth";
 import { DiscordButton } from "@/components/DiscordButton";
+import { EpicButton } from "@/components/EpicButton";
+import { epicOauthConfigured } from "@/lib/epic";
+import { listClientTokens } from "@/lib/client-auth";
+import { generateClientTokenAction, revokeClientTokenAction } from "../actions/client";
 import { one } from "@/lib/db";
 import { Flash, MatchStatusBadge, type SP } from "@/components/ui";
 import { SubmitButton } from "@/components/client";
@@ -35,7 +39,7 @@ export default async function Me({ searchParams }: { searchParams: SP }) {
     "select discord_username, discord_dm, password_hash is not null as has_password, availability, telegram_chat_id, telegram_username from users where id = $1",
     [user.id],
   );
-  const [entries, matches, judging, lvl, frameRow] = await Promise.all([
+  const [entries, matches, judging, lvl, frameRow, clientTokens] = await Promise.all([
     q<{ id: string; name: string; status: string; number: number; slug: string; comp: string; mode: string }>(
       `select e.id, e.name, e.status, e.number, c.slug, c.name as comp, c.mode
          from entry_members em join entries e on e.id = em.entry_id join competitions c on c.id = e.competition_id
@@ -62,6 +66,7 @@ export default async function Me({ searchParams }: { searchParams: SP }) {
     ),
     playerLevel(user.id),
     one<{ card_frame: string }>("select card_frame from users where id = $1", [user.id]),
+    listClientTokens(user.id),
   ]);
 
   return (
@@ -192,6 +197,57 @@ export default async function Me({ searchParams }: { searchParams: SP }) {
               )}
             </section>
           )}
+          <section id="epic" className="panel stack">
+            <div className="row between">
+              <h3>Epic Games</h3>
+              {user.epic_verified_at && <span className="badge ok plain">✓ {t("Подтверждён")}</span>}
+            </div>
+            {user.epic_id ? (
+              <>
+                <p className="muted small">
+                  {t("Привязан: {name}", { name: user.epic_username ?? user.epic_id })}
+                </p>
+                <form action={epicUnlink}>
+                  <SubmitButton className="btn btn-danger btn-sm" confirm={t("Отвязать Epic Games?")}>{t("Отвязать")}</SubmitButton>
+                </form>
+              </>
+            ) : epicOauthConfigured() ? (
+              <>
+                <p className="muted small">{t("Подтвердите аккаунт Epic Games, чтобы исключить фейки и автоматически сверять участников в .replay.")}</p>
+                <EpicButton mode="link" label={t("Привязать Epic Games")} />
+              </>
+            ) : (
+              <p className="muted small">{t("Вход и привязка через Epic Games будут доступны после настройки EPIC_CLIENT_ID и EPIC_CLIENT_SECRET.")}</p>
+            )}
+          </section>
+          <section id="client" className="panel stack">
+            <h3>RL Champ Client</h3>
+            <p className="muted small" style={{ margin: 0 }}>
+              {t("Программа для Windows: автозагрузка .replay, live-счёт через BakkesMod SOS и управление лобби.")}
+            </p>
+            {clientTokens.length > 0 && (
+              <div className="list">
+                {clientTokens.map((ct) => (
+                  <div key={ct.id} className="list-row" style={{ padding: "8px 12px" }}>
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <b className="small">{ct.label}</b>
+                      <span className="faint small" style={{ display: "block" }}>
+                        {ct.last_used_at ? fmtDateTime(ct.last_used_at, "Asia/Tashkent", t) : t("Токен создан")}
+                      </span>
+                    </span>
+                    <form action={revokeClientTokenAction}>
+                      <input type="hidden" name="token_id" value={ct.id} />
+                      <SubmitButton className="btn btn-danger btn-sm" confirm={t("Отозвать доступ этого клиента?")}>{t("Отозвать")}</SubmitButton>
+                    </form>
+                  </div>
+                ))}
+              </div>
+            )}
+            <form action={generateClientTokenAction} className="row" style={{ gap: 8 }}>
+              <input type="hidden" name="label" value="Windows Client" />
+              <SubmitButton className="btn btn-ghost btn-sm">{t("Создать токен вручную")}</SubmitButton>
+            </form>
+          </section>
           <section className="panel stack">
             <h3>Discord</h3>
             {extra?.discord_username ? (

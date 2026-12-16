@@ -13,9 +13,10 @@ import { q as dbq } from "@/lib/db";
 import { Flash } from "@/components/ui";
 import { SubmitButton } from "@/components/client";
 
-export async function generateMetadata() {
-  const t = await getT();
-  return { title: t("Календарь") };
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  const [{ slug }, t] = await Promise.all([params, getT()]);
+  const comp = await getCompetitionBySlug(slug);
+  return { title: comp ? `${t("Календарь")} · ${comp.name}` : t("Календарь") };
 }
 
 type Tour = { round: number; matches: Match[]; deadline: Date | null };

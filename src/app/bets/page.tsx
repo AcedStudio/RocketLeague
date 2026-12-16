@@ -19,7 +19,18 @@ export default async function BetsPage({ searchParams }: { searchParams: SP }) {
   const sp = await searchParams;
   const user = await getUser();
   const [mine, top, board] = await Promise.all([user ? myBets(user.id) : Promise.resolve([]), topPredictors(10), liveBoard()]);
-  const open = board.flatMap((b) => b.matches.filter((m) => m.state === "soon" || m.state === "unscheduled").map((m) => ({ ...m, tz: b.comp.timezone, comp: b.comp.name })));
+  const now = Date.now();
+  const open = board.flatMap((b) =>
+    b.matches
+      .filter(
+        (m) =>
+          (m.state === "soon" || m.state === "unscheduled") &&
+          m.status !== "postponed" &&
+          (!m.scheduled_at || new Date(m.scheduled_at).getTime() > now) &&
+          (!m.play_by || new Date(m.play_by).getTime() > now),
+      )
+      .map((m) => ({ ...m, tz: b.comp.timezone, comp: b.comp.name })),
+  );
   const odds = await oddsForMatches(open);
   const settled = mine.filter((b) => b.won !== null);
   const profit = settled.reduce((s, b) => s + b.payout, 0);
@@ -57,7 +68,9 @@ export default async function BetsPage({ searchParams }: { searchParams: SP }) {
                     <Link key={m.id} href={`/match/${m.id}#predict`} className="lm bet-open">
                       <div className="lm-top">
                         <span className="small muted">{m.comp}</span>
-                        <span className="small faint">{m.scheduled_at ? fmtDateTime(m.scheduled_at, m.tz, t) : t("Время не согласовано")}</span>
+                        <span className="small faint">
+                          {m.scheduled_at ? fmtDateTime(m.scheduled_at, m.tz, t) : m.play_by ? t("до {date}", { date: fmtDateTime(m.play_by, m.tz, t) }) : t("Время не согласовано")}
+                        </span>
                       </div>
                       <div className="lm-teams">
                         <span className="lm-name">{m.home_name}</span>

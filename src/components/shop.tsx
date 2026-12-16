@@ -50,6 +50,7 @@ export function Nameplate({ look, compact }: { look: Look; compact?: boolean }) 
 }
 
 export const rarityClass = (r: Rarity) => `rar rar-${r}`;
+export const RARITY_LABEL: Record<Rarity, string> = { common: "Обычный", rare: "Редкий", epic: "Эпический", legendary: "Легендарный" };
 
 const KIND_LABEL = { tag: "Тег", color: "Цвет ника", banner: "Баннер", avatar: "Аватар", finisher: "Эффект победы" } as const;
 
@@ -95,7 +96,7 @@ export function ItemTile({ item, price, me, look, ret, t, large }: { item: Item;
       </div>
       <div className="it-body">
         <div className="it-meta">
-          <span className="it-rarity">{RARITY_NAME[item.rarity]}</span>
+          <span className="it-rarity">{t(RARITY_LABEL[item.rarity])}</span>
           <span>{t(KIND_LABEL[item.kind])}</span>
         </div>
         <h3 className="it-name">{item.name}</h3>
@@ -151,7 +152,7 @@ export function CrateCard({ crate, me, left, t }: { crate: Crate; me: Owner; lef
         <ul className="odds-legend">
           {rar.map((r) => (
             <li key={r} className={`rar-${r}`}>
-              {RARITY_NAME[r]} <b className="num">{crate.odds[r]}%</b>
+              {t(RARITY_LABEL[r])} <b className="num">{crate.odds[r]}%</b>
             </li>
           ))}
         </ul>

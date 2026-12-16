@@ -4,11 +4,11 @@ import { getT } from "@/lib/i18n/server";
 import { Flash, type SP } from "@/components/ui";
 import { SubmitButton } from "@/components/client";
 import { Icon } from "@/components/Icon";
-import { Coin, Nameplate, ItemTile, CrateCard, rarityClass, type Owner, type Look } from "@/components/shop";
+import { Coin, Nameplate, ItemTile, CrateCard, rarityClass, RARITY_LABEL, type Owner, type Look } from "@/components/shop";
 import { wallet, earnedTitles, today } from "@/lib/shop";
 import { streakNow } from "@/lib/pass";
 import { streakBonus } from "@/lib/engine/pass";
-import { TAGS, AVATARS, FINISHERS, COLORS, BANNERS, CRATES, SHOP_ITEMS, RARITY_NAME, RARITIES, dailyDeals, featured, findItem, itemId, priceToday, iconOf, type Item, type Rarity } from "@/lib/engine/shop";
+import { TAGS, AVATARS, FINISHERS, COLORS, BANNERS, CRATES, SHOP_ITEMS, RARITIES, dailyDeals, featured, findItem, itemId, priceToday, iconOf, type Item, type Rarity } from "@/lib/engine/shop";
 import { XP } from "@/lib/engine/levels";
 import { dailyAction, equipAction } from "@/app/actions/shop";
 
@@ -127,7 +127,7 @@ export default async function Shop({ searchParams }: { searchParams: SP }) {
           <div className="reveal-text">
             <span className="eyebrow">{t("Из кейса выпало")}</span>
             <b className="reveal-name">{drop.name}</b>
-            <span className="it-rarity">{RARITY_NAME[drop.rarity]}</span>
+            <span className="it-rarity">{t(RARITY_LABEL[drop.rarity])}</span>
             <form action={equipAction}>
               <input type="hidden" name="value" value={itemId(drop)} />
               <input type="hidden" name="ret" value="?tab=crates" />
@@ -222,7 +222,7 @@ export default async function Shop({ searchParams }: { searchParams: SP }) {
               <Link href={href({ r: null })} aria-current={!rarity ? "true" : undefined}>{t("Все")}</Link>
               {RARITIES.map((r) => (
                 <Link key={r} href={href({ r })} className={`rar-${r}`} aria-current={rarity === r ? "true" : undefined}>
-                  <i className="dot" /> {RARITY_NAME[r]}
+                  <i className="dot" /> {t(RARITY_LABEL[r])}
                 </Link>
               ))}
             </div>
@@ -265,7 +265,7 @@ export default async function Shop({ searchParams }: { searchParams: SP }) {
                       <div className="title-main">
                         <div className="title-top">
                           <b className="it-name">{ti.name}</b>
-                          <span className="it-rarity">{RARITY_NAME[ti.rarity]}</span>
+                          <span className="it-rarity">{t(RARITY_LABEL[ti.rarity])}</span>
                         </div>
                         <span className="small muted">{t(ti.desc)}</span>
                         {!ti.has && (

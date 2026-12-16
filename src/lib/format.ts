@@ -1,6 +1,16 @@
 // Labels and time-zone aware date helpers. Safe for server and client.
 
-export const PLATFORM_LABELS: Record<string, string> = { pc: "PC", playstation: "PlayStation", xbox: "Xbox" };
+export const PLATFORM_LABELS: Record<string, string> = { pc: "PC", playstation: "PlayStation", xbox: "Xbox", switch: "Nintendo Switch" };
+
+export function isRegistrationOpen(c: { status: string; registration_deadline?: string | Date | null }, now = Date.now()): boolean {
+  if (c.status !== "registration") return false;
+  if (!c.registration_deadline) return true;
+  return new Date(c.registration_deadline).getTime() > now;
+}
+
+export function effectiveCompStatus<T extends string>(c: { status: T; registration_deadline?: string | Date | null }, now = Date.now()): T | "closed" {
+  return c.status === "registration" && !isRegistrationOpen(c, now) ? "closed" : c.status;
+}
 
 export const KIND_LABELS: Record<string, string> = { league: "Лига", cup: "Кубок" };
 

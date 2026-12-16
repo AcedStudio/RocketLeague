@@ -11,7 +11,9 @@ export async function EventBanner({ userId }: { userId: string | null }) {
   const e = st.event;
   const next = st.milestones.find((m) => !m.reached);
   const claimable = st.milestones.filter((m) => m.reached && !m.claimed).length;
-  const days = Math.max(0, Math.ceil((st.endsAt.getTime() - Date.now()) / 86400_000));
+  const ms = Math.max(0, st.endsAt.getTime() - Date.now());
+  const days = Math.floor(ms / 86400_000);
+  const hours = Math.max(1, Math.floor((ms % 86400_000) / 3600_000));
   return (
     <Link
       href="/events"
@@ -36,7 +38,7 @@ export async function EventBanner({ userId }: { userId: string | null }) {
         ) : (
           t("Войдите, чтобы участвовать")
         )}
-        <span className="muted"> · {t("ещё {n} дн.", { n: days })}</span>
+        <span className="muted"> · {days > 0 ? t("ещё {n} дн.", { n: days }) : t("ещё {n} ч", { n: hours })}</span>
       </span>
     </Link>
   );

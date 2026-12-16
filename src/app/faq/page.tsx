@@ -1,4 +1,5 @@
 import { getSettings } from "@/lib/data";
+import { one, dbConfigured } from "@/lib/db";
 import { getT } from "@/lib/i18n/server";
 
 export async function generateMetadata() {
@@ -47,7 +48,10 @@ const FAQ: { group: string; items: [string, string][] }[] = [
 
 export default async function Faq() {
   const t = await getT();
-  const s = await getSettings();
+  const [s, tg] = await Promise.all([
+    getSettings(),
+    dbConfigured() ? one<{ value: string }>("select value from settings where key = 'tg_username'").catch(() => null) : null,
+  ]);
   return (
     <div className="wrap section split">
       <div className="stack-lg">
@@ -64,13 +68,18 @@ export default async function Faq() {
           </section>
         ))}
       </div>
-      <aside className="panel stack">
+      <aside id="contacts" className="panel stack">
         <h3>{t("Связаться с организаторами")}</h3>
-        {s.discord_url || s.contact_email ? (
+        {s.discord_url || s.contact_email || tg?.value ? (
           <div className="stack" style={{ gap: 10 }}>
             {s.discord_url && (
               <a className="btn" href={s.discord_url} target="_blank" rel="noopener noreferrer">
                 {t("Discord сервер")}
+              </a>
+            )}
+            {tg?.value && (
+              <a className="btn btn-ghost" href={`https://t.me/${tg.value}`} target="_blank" rel="noopener noreferrer">
+                Telegram: @{tg.value}
               </a>
             )}
             {s.contact_email && (

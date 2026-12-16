@@ -29,7 +29,7 @@ export default async function Story({ searchParams }: { searchParams: SP }) {
       <header className="story-hero">
         <div className="stack-sm">
           <p className="eyebrow">{t("Сюжет")}</p>
-          <h1 className="pass-title">{st.chain.name}</h1>
+          <h1 className="pass-title">{t(st.chain.name)}</h1>
           <p className="muted" style={{ margin: 0, maxWidth: 560 }}>{t(st.chain.tagline)} · {t("Глав пройдено: {n} из {total}", { n: done, total: st.chapters.length })}</p>
         </div>
         <div className="start-goal">

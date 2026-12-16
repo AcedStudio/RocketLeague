@@ -9,7 +9,7 @@ export type Chain = { key: string; name: string; tagline: string; chapters: Chap
 export const CHAINS: Chain[] = [
   {
     key: "champion",
-    name: "Path of the Champion",
+    name: "Путь чемпиона",
     tagline: "Путь от новичка до легенды арены",
     chapters: [
       {

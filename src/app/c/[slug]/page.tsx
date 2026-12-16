@@ -51,10 +51,14 @@ export default async function Overview({ params, searchParams }: { params: Promi
           {comp.status === "registration" && !entry && (
             <div className="panel stack">
               <div className="row between">
-                <h2 style={{ fontSize: "1.4rem" }}>{t("Регистрация открыта")}</h2>
-                <span className="badge ok">
-                  {free > 0 ? t("Свободно мест: {n}", { n: free }) : t("Мест нет, работает лист ожидания")}
-                </span>
+                <h2 style={{ fontSize: "1.4rem" }}>{deadlinePassed ? t("Регистрация закрыта") : t("Регистрация открыта")}</h2>
+                {deadlinePassed ? (
+                  <span className="badge warn">{t("Срок приёма заявок истёк")}</span>
+                ) : (
+                  <span className="badge ok">
+                    {free > 0 ? t("Свободно мест: {n}", { n: free }) : t("Мест нет, работает лист ожидания")}
+                  </span>
+                )}
               </div>
               {comp.registration_deadline && (
                 <p className="muted">

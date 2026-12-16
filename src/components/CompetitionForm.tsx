@@ -100,6 +100,7 @@ export async function CompetitionForm({ c }: { c?: Competition }) {
               ["pc", "PC"],
               ["playstation", "PlayStation"],
               ["xbox", "Xbox"],
+              ["switch", "Nintendo Switch"],
             ].map(([v, l]) => (
               <label key={v} className="check">
                 <input type="checkbox" name="platforms" value={v} defaultChecked={c ? c.platforms.includes(v) : true} />

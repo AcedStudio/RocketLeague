@@ -5,7 +5,8 @@ import { hashPassword, signShort, verifyShort } from "./crypto";
 import type { Role } from "./auth";
 import { FormError } from "./errors";
 import { logAction } from "./notify";
-import { siteUrl } from "./discord";
+import { siteUrl, enqueueDms, flushOutbox } from "./discord";
+import { enqueueTelegram, flushTelegram } from "./telegram";
 
 // Passwords are stored as bcrypt hashes and can't be read back — admins reset them instead.
 
@@ -62,4 +63,27 @@ export async function consumeResetToken(token: string | undefined, password: str
   if (!u) throw new FormError("Ссылка устарела или уже использована — попросите администратора новую");
   await q("update users set password_hash = $2, must_change_password = false where id = $1", [u.id, await hashPassword(password)]);
   return u.id;
+}
+
+/** Sends a one-time 1h reset link via linked Telegram and/or Discord DM without revealing whether the email exists. */
+export async function requestSelfReset(email: string) {
+  const clean = email.trim().toLowerCase();
+  if (!clean) return;
+  const u = await one<{ id: string; password_hash: string | null; discord_id: string | null; telegram_chat_id: string | null }>(
+    "select id, password_hash, discord_id, telegram_chat_id from users where lower(email) = $1",
+    [clean],
+  );
+  if (!u || (!u.discord_id && !u.telegram_chat_id)) return;
+  const token = await signShort({ kind: "pw-reset", uid: u.id, fp: fingerprint(u.password_hash) }, "1h");
+  const link = `/reset?token=${encodeURIComponent(token)}`;
+  const title = "Сброс пароля RL Championship";
+  const body = "Перейдите по ссылке в течение часа, чтобы задать новый пароль. Если это были не вы, просто проигнорируйте сообщение.";
+  if (u.telegram_chat_id) {
+    await enqueueTelegram(undefined, [u.id], title, body, link, {});
+    await flushTelegram(10).catch(() => {});
+  }
+  if (u.discord_id) {
+    await enqueueDms(undefined, [u.id], { title, description: body, link });
+    await flushOutbox(10).catch(() => {});
+  }
 }

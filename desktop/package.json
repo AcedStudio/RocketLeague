@@ -1,0 +1,46 @@
+{
+  "name": "rl-champ-client",
+  "version": "1.0.0",
+  "author": "RL Championship",
+  "description": "RL Championship Windows Client — replay auto-uploader, BakkesMod SOS live bridge, RCON & lobby helper",
+  "main": "compiled/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.test.json --noEmit",
+    "test": "tsc -p tsconfig.test.json && node --test compiled-test/tests/replay-parser.test.js",
+    "start": "npm run build && electron .",
+    "dist": "npm run build && electron-builder --win"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/ws": "^8.5.14",
+    "electron": "^35.1.5",
+    "electron-builder": "^25.1.8",
+    "typescript": "^5.6.0"
+  },
+  "build": {
+    "appId": "uz.rlchamp.client",
+    "productName": "RL Champ Client",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "compiled/**/*",
+      "src/renderer/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}

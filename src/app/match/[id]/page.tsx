@@ -58,7 +58,7 @@ export default async function MatchPage({ params, searchParams }: { params: Prom
   const user = await getUser();
   if (comp.draw_state !== "published" && !isAdmin(user?.role)) notFound();
 
-  const [home, away, reports, events, side, roundsRow, elo, refCandidates, shots, motw, ratings, story] = await Promise.all([
+  const [home, away, reports, events, side, roundsRow, elo, refCandidates, shots, motw, ratings, story, replays] = await Promise.all([
     m.home_entry_id ? getEntry(m.home_entry_id) : null,
     m.away_entry_id ? getEntry(m.away_entry_id) : null,
     q<Report>(
@@ -77,6 +77,14 @@ export default async function MatchPage({ params, searchParams }: { params: Prom
     m.stage === "league" ? matchOfRound(comp) : Promise.resolve(null),
     entryRatings(comp.id),
     m.status === "completed" ? matchCommentary(undefined, comp.id, m.id).catch(() => []) : Promise.resolve([]),
+    q<{
+      id: string;
+      game_number: number | null;
+      map_name: string;
+      home_goals: number;
+      away_goals: number;
+      player_stats: { name: string; team?: number; goals?: number; assists?: number; saves?: number; shots?: number; score?: number }[];
+    }>("select id, game_number, map_name, home_goals, away_goals, player_stats from match_replays where match_id = $1 order by coalesce(game_number, 999), created_at", [m.id]),
   ]);
   const rH = ratings.find((r) => r.entry_id === m.home_entry_id)?.rating;
   const rA = ratings.find((r) => r.entry_id === m.away_entry_id)?.rating;
@@ -262,6 +270,75 @@ export default async function MatchPage({ params, searchParams }: { params: Prom
                   ? t("Счёт вносит судья матча — {name}. Пригласите его в лобби зрителем или отправьте ему скриншот итогового счёта.", { name: m.referee_name })
                   : t("Счёт вносит судья матча. Судью назначит администратор — вы получите уведомление.")}
               </p>
+            </section>
+          )}
+
+          {!!(side || ref) && !done && m.lobby_name && (
+            <section className="panel stack">
+              <h3>🎮 {t("Приватное лобби Rocket League")}</h3>
+              <div className="lobby-box">
+                <div>
+                  <small>{t("Имя комнаты")}</small>
+                  <code>{m.lobby_name}</code>
+                </div>
+                {m.lobby_password && (
+                  <div>
+                    <small>{t("Пароль")}</small>
+                    <code>{m.lobby_password}</code>
+                  </div>
+                )}
+                <div>
+                  <small>{t("Регион")}</small>
+                  <code>{m.lobby_region || comp.region}</code>
+                </div>
+              </div>
+              <p className="small muted" style={{ margin: 0 }}>
+                {t("Зайдите в Rocket League → Играть → Закрытый матч → Войти по имени/паролю, или используйте RL Champ Client.")}
+              </p>
+            </section>
+          )}
+
+          {replays.length > 0 && (
+            <section className="panel stack">
+              <h3>📊 {t("Статистика игр (.replay)")}</h3>
+              <div className="stack">
+                {replays.map((rp, idx) => (
+                  <div key={rp.id} className="stack" style={{ gap: 8 }}>
+                    <div className="row between">
+                      <b>{t("Игра {n}", { n: rp.game_number ?? idx + 1 })}{rp.map_name ? ` · ${rp.map_name}` : ""}</b>
+                      <span className="badge plain num">{rp.home_goals} : {rp.away_goals}</span>
+                    </div>
+                    {Array.isArray(rp.player_stats) && rp.player_stats.length > 0 && (
+                      <div className="table-wrap">
+                        <table>
+                          <thead>
+                            <tr>
+                              <th>{t("Игрок")}</th>
+                              <th className="c">{t("Очки")}</th>
+                              <th className="c">{t("Голы")}</th>
+                              <th className="c">{t("Пасы")}</th>
+                              <th className="c">{t("Сейвы")}</th>
+                              <th className="c">{t("Удары")}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {rp.player_stats.map((ps, pi) => (
+                              <tr key={`${rp.id}-${pi}`}>
+                                <td><b>{ps.name}</b></td>
+                                <td className="c num">{ps.score ?? 0}</td>
+                                <td className="c num">{ps.goals ?? 0}</td>
+                                <td className="c num">{ps.assists ?? 0}</td>
+                                <td className="c num">{ps.saves ?? 0}</td>
+                                <td className="c num">{ps.shots ?? 0}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
             </section>
           )}
 

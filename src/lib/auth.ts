@@ -13,9 +13,12 @@ export type User = {
   display_name: string;
   rl_nickname: string;
   rl_id: string;
-  platform: "pc" | "playstation" | "xbox";
+  platform: "pc" | "playstation" | "xbox" | "switch";
   contact: string;
   role: Role;
+  epic_id?: string | null;
+  epic_username?: string | null;
+  epic_verified_at?: string | null;
   created_at: string;
 };
 
@@ -52,7 +55,7 @@ export const getUser = cache(async (): Promise<User | null> => {
     const { payload } = await jwtVerify(token, secret(), { algorithms: ["HS256"] });
     if (!payload.sub) return null;
     return await one<User>(
-      "select id, email, display_name, rl_nickname, rl_id, platform, contact, role, created_at from users where id = $1",
+      "select id, email, display_name, rl_nickname, rl_id, platform, contact, role, epic_id, epic_username, epic_verified_at, created_at from users where id = $1",
       [payload.sub],
     );
   } catch {
@@ -95,4 +98,11 @@ export type DiscordPending = { id: string; username: string; displayName: string
 
 export async function getDiscordPending(): Promise<DiscordPending | null> {
   return verifyShort<DiscordPending>((await cookies()).get(DISCORD_PENDING_COOKIE)?.value);
+}
+
+export const EPIC_PENDING_COOKIE = "rla_epic_pending";
+export type EpicPending = { accountId: string; displayName: string };
+
+export async function getEpicPending(): Promise<EpicPending | null> {
+  return verifyShort<EpicPending>((await cookies()).get(EPIC_PENDING_COOKIE)?.value);
 }

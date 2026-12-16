@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { q, one, isUniqueViolation } from "@/lib/db";
-import { createSession, destroySession, hashPassword, verifyPassword, requireUser, getDiscordPending, DISCORD_PENDING_COOKIE } from "@/lib/auth";
+import { createSession, destroySession, hashPassword, verifyPassword, requireUser, getDiscordPending, DISCORD_PENDING_COOKIE, getEpicPending, EPIC_PENDING_COOKIE } from "@/lib/auth";
 import { cookies } from "next/headers";
 import { joinGuild } from "@/lib/discord";
 import { revokeRoles } from "@/lib/discord-server";
@@ -10,13 +10,13 @@ import { getLocale } from "@/lib/i18n/server";
 import { str, email as emailField, oneOf, guard, safeNext, FormError, ok } from "@/lib/forms";
 import { notify } from "@/lib/notify";
 
-const PLATFORMS = ["pc", "playstation", "xbox"] as const;
+const PLATFORMS = ["pc", "playstation", "xbox", "switch"] as const;
 
 function profileFields(fd: FormData) {
   return {
     display_name: str(fd, "display_name", "Имя", { max: 60 }),
     rl_nickname: str(fd, "rl_nickname", "Ник в Rocket League", { min: 2, max: 32 }),
-    rl_id: str(fd, "rl_id", "Rocket League ID (Epic / PSN / Xbox)", { min: 2, max: 64 }),
+    rl_id: str(fd, "rl_id", "Rocket League ID (Epic / PSN / Xbox / Switch)", { min: 2, max: 64 }),
     platform: oneOf(fd, "platform", "Платформа", PLATFORMS),
     contact: str(fd, "contact", "Контакт (Discord или Telegram)", { min: 2, max: 80 }),
   };
@@ -26,9 +26,9 @@ export async function signup(fd: FormData) {
   const next = safeNext(fd.get("next"), "/me");
   await guard(`/signup?next=${encodeURIComponent(next)}`, async () => {
     const mail = emailField(fd);
-    const discord = await getDiscordPending();
-    // With Discord linked the password is optional (the player can always sign in with Discord).
-    const password = str(fd, "password", "Пароль", { min: 8, max: 100, optional: !!discord });
+    const [discord, epic] = await Promise.all([getDiscordPending(), getEpicPending()]);
+    // With Discord or Epic linked the password is optional.
+    const password = str(fd, "password", "Пароль", { min: 8, max: 100, optional: !!(discord || epic) });
     const p = profileFields(fd);
     const locale = await getLocale();
     const owner = process.env.SUPERADMIN_EMAIL?.trim().toLowerCase();
@@ -37,9 +37,24 @@ export async function signup(fd: FormData) {
     let id: string;
     try {
       const row = await one<{ id: string }>(
-        `insert into users (email, password_hash, display_name, rl_nickname, rl_id, platform, contact, role, discord_id, discord_username, locale)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning id`,
-        [mail, password ? await hashPassword(password) : null, p.display_name, p.rl_nickname, p.rl_id, p.platform, p.contact, role, discord?.id ?? null, discord?.username ?? null, locale],
+        `insert into users (email, password_hash, display_name, rl_nickname, rl_id, platform, contact, role, discord_id, discord_username, epic_id, epic_username, epic_verified_at, locale)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) returning id`,
+        [
+          mail,
+          password ? await hashPassword(password) : null,
+          p.display_name,
+          p.rl_nickname,
+          p.rl_id,
+          p.platform,
+          p.contact,
+          role,
+          discord?.id ?? null,
+          discord?.username ?? null,
+          epic?.accountId ?? null,
+          epic?.displayName ?? null,
+          epic ? new Date() : null,
+          locale,
+        ],
       );
       id = row!.id;
     } catch (err) {
@@ -48,6 +63,7 @@ export async function signup(fd: FormData) {
         if (detail.includes("email")) throw new FormError("Этот email уже зарегистрирован");
         if (detail.includes("nickname")) throw new FormError("Этот ник уже занят");
         if (detail.includes("discord")) throw new FormError("Этот Discord уже привязан к другому аккаунту");
+        if (detail.includes("epic")) throw new FormError("Этот Epic Games аккаунт уже привязан к другому профилю");
         throw new FormError("Этот Rocket League аккаунт уже зарегистрирован");
       }
       throw err;
@@ -57,6 +73,9 @@ export async function signup(fd: FormData) {
     if (discord) {
       (await cookies()).delete(DISCORD_PENDING_COOKIE);
       await joinGuild(discord.id, discord.accessToken);
+    }
+    if (epic) {
+      (await cookies()).delete(EPIC_PENDING_COOKIE);
     }
   });
   redirect(next === "/" || next === "/me" ? "/start" : next);
@@ -126,11 +145,21 @@ export async function discordPrefs(fd: FormData) {
   await guard("/me", async () => {
     if (action === "dm_on" || action === "dm_off") await q("update users set discord_dm = $2 where id = $1", [user.id, action === "dm_on"]);
     if (action === "unlink") {
-      const u = await one<{ password_hash: string | null }>("select password_hash from users where id = $1", [user.id]);
-      if (!u?.password_hash) throw new FormError("Сначала задайте пароль, иначе вы не сможете войти");
+      const u = await one<{ password_hash: string | null; epic_id: string | null }>("select password_hash, epic_id from users where id = $1", [user.id]);
+      if (!u?.password_hash && !u?.epic_id) throw new FormError("Сначала задайте пароль, иначе вы не сможете войти");
       await revokeRoles(undefined, user.id);
       await q("update users set discord_id = null, discord_username = null where id = $1", [user.id]);
     }
   });
   ok("/me", action === "unlink" ? "Discord отвязан" : "Сохранено");
+}
+
+export async function epicUnlink() {
+  const user = await requireUser("/me");
+  await guard("/me", async () => {
+    const u = await one<{ password_hash: string | null; discord_id: string | null }>("select password_hash, discord_id from users where id = $1", [user.id]);
+    if (!u?.password_hash && !u?.discord_id) throw new FormError("Сначала задайте пароль, иначе вы не сможете войти");
+    await q("update users set epic_id = null, epic_username = null, epic_verified_at = null where id = $1", [user.id]);
+  });
+  ok("/me", "Epic Games отвязан");
 }
