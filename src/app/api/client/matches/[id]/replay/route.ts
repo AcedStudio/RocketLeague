@@ -1,7 +1,6 @@
 import { NextResponse, after } from "next/server";
-import { authenticateClient } from "@/lib/client-auth";
+import { authenticateClient, clientErrorResponse } from "@/lib/client-auth";
 import { submitReplayResult, type ReplaySubmission } from "@/lib/client-matches";
-import { FormError } from "@/lib/errors";
 import { flushOutbox } from "@/lib/discord";
 import { flushTelegram } from "@/lib/telegram";
 
@@ -21,7 +20,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     after(() => Promise.all([flushOutbox(30), flushTelegram(30)]).catch(() => {}));
     return NextResponse.json(res);
   } catch (err) {
-    if (err instanceof FormError) return NextResponse.json({ error: err.message }, { status: 400 });
-    throw err;
+    return clientErrorResponse(err);
   }
 }

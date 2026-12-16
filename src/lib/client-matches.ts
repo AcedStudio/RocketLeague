@@ -7,6 +7,7 @@ import { canReferee } from "./referees";
 import { validateSeries, type GameScore } from "./engine/results";
 import { submitReport, refereeResult, userSide } from "./tournament";
 import { notifyEntries, matchEvent } from "./notify";
+import { checkinWindow } from "./scheduling";
 import type { Match } from "./data";
 
 export type ClientPlayerInfo = {
@@ -43,6 +44,16 @@ export type LiveTelemetry = {
   updatedAt?: string;
 };
 
+export type ClientMatchReplay = {
+  replay_guid: string;
+  game_number: number | null;
+  map_name: string;
+  duration_sec: number | null;
+  home_goals: number;
+  away_goals: number;
+  created_at: string;
+};
+
 export type ClientMatch = {
   id: string;
   competition_id: string;
@@ -57,6 +68,12 @@ export type ClientMatch = {
   status: string;
   scheduled_at: string | null;
   play_by: string | null;
+  home_checkin_at: string | null;
+  away_checkin_at: string | null;
+  checkin_opens_at: string | null;
+  checkin_closes_at: string | null;
+  noshow_minutes: number;
+  referee_only: boolean;
   home_entry_id: string | null;
   away_entry_id: string | null;
   home_name: string | null;
@@ -68,6 +85,7 @@ export type ClientMatch = {
   lobby_region: string | null;
   live_state: LiveTelemetry | null;
   replays_count: number;
+  replays: ClientMatchReplay[];
   my_side: "home" | "away" | null;
   can_referee: boolean;
   home_players: ClientPlayerInfo[];
@@ -95,6 +113,10 @@ export async function getClientMatches(user: User): Promise<ClientMatch[]> {
     status: string;
     scheduled_at: Date | null;
     play_by: Date | null;
+    home_checkin_at: Date | null;
+    away_checkin_at: Date | null;
+    noshow_minutes: number;
+    referee_only: boolean;
     home_entry_id: string | null;
     away_entry_id: string | null;
     home_name: string | null;
@@ -110,6 +132,7 @@ export async function getClientMatches(user: User): Promise<ClientMatch[]> {
   }>(
     `select m.id, m.competition_id, c.name as competition_name, c.slug as competition_slug, c.region as competition_region,
             c.mode, m.number, m.round, m.stage, m.best_of, m.status, m.scheduled_at, m.play_by,
+            m.home_checkin_at, m.away_checkin_at, c.noshow_minutes, c.referee_only,
             m.home_entry_id, m.away_entry_id, he.name as home_name, ae.name as away_name,
             m.home_wins, m.away_wins, m.referee_user_id, m.lobby_name, m.lobby_password, m.lobby_region, m.live_state,
             (select count(*)::int from match_replays mr where mr.match_id = m.id) as replays_count
@@ -145,6 +168,29 @@ export async function getClientMatches(user: User): Promise<ClientMatch[]> {
   const byEntry = new Map<string, ClientPlayerInfo[]>();
   for (const p of players) byEntry.set(p.entry_id, [...(byEntry.get(p.entry_id) ?? []), p]);
 
+  const matchIds = rows.map((r) => r.id);
+  const replayRows = await q<ClientMatchReplay & { match_id: string; created_at: Date }>(
+    `select match_id, replay_guid, game_number, map_name, duration_sec, home_goals, away_goals, created_at
+       from match_replays
+      where match_id = any($1::uuid[])
+      order by coalesce(game_number, 999), created_at`,
+    [matchIds],
+  );
+  const replaysByMatch = new Map<string, ClientMatchReplay[]>();
+  for (const rp of replayRows) {
+    const list = replaysByMatch.get(rp.match_id) ?? [];
+    list.push({
+      replay_guid: rp.replay_guid,
+      game_number: rp.game_number,
+      map_name: rp.map_name,
+      duration_sec: rp.duration_sec,
+      home_goals: rp.home_goals,
+      away_goals: rp.away_goals,
+      created_at: new Date(rp.created_at).toISOString(),
+    });
+    replaysByMatch.set(rp.match_id, list);
+  }
+
   return rows.map((r) => {
     const homePlayers = r.home_entry_id ? byEntry.get(r.home_entry_id) ?? [] : [];
     const awayPlayers = r.away_entry_id ? byEntry.get(r.away_entry_id) ?? [] : [];
@@ -153,6 +199,7 @@ export async function getClientMatches(user: User): Promise<ClientMatch[]> {
       : awayPlayers.some((p) => p.user_id === user.id)
         ? "away"
         : null;
+    const win = checkinWindow({ scheduled_at: r.scheduled_at, noshow_minutes: r.noshow_minutes });
     return {
       id: r.id,
       competition_id: r.competition_id,
@@ -167,6 +214,12 @@ export async function getClientMatches(user: User): Promise<ClientMatch[]> {
       status: r.status,
       scheduled_at: r.scheduled_at ? r.scheduled_at.toISOString() : null,
       play_by: r.play_by ? r.play_by.toISOString() : null,
+      home_checkin_at: r.home_checkin_at ? r.home_checkin_at.toISOString() : null,
+      away_checkin_at: r.away_checkin_at ? r.away_checkin_at.toISOString() : null,
+      checkin_opens_at: win ? win.opens.toISOString() : null,
+      checkin_closes_at: win ? win.closes.toISOString() : null,
+      noshow_minutes: r.noshow_minutes,
+      referee_only: r.referee_only,
       home_entry_id: r.home_entry_id,
       away_entry_id: r.away_entry_id,
       home_name: r.home_name,
@@ -178,6 +231,7 @@ export async function getClientMatches(user: User): Promise<ClientMatch[]> {
       lobby_region: r.lobby_region,
       live_state: r.live_state,
       replays_count: r.replays_count,
+      replays: replaysByMatch.get(r.id) ?? [],
       my_side: mySide,
       can_referee: canReferee(user, { referee_user_id: r.referee_user_id }),
       home_players: homePlayers,
@@ -280,28 +334,41 @@ export async function submitReplayResult(matchId: string, user: User, payload: R
     throw new FormError("Счёт игры из реплея некорректен (в Rocket League не может быть ничьей)");
   }
 
-  await q(
-    `insert into match_replays (match_id, uploader_id, replay_guid, game_number, map_name, duration_sec, home_goals, away_goals, player_stats, raw_meta)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-     on conflict (match_id, replay_guid) do nothing`,
-    [
-      matchId,
-      user.id,
-      guid,
-      payload.gameNumber ?? null,
-      (payload.mapName ?? "").slice(0, 64),
-      payload.durationSec ? Math.max(0, Math.trunc(payload.durationSec)) : null,
-      hg,
-      ag,
-      JSON.stringify(Array.isArray(payload.playerStats) ? payload.playerStats.slice(0, 12) : []),
-      JSON.stringify(payload.rawMeta ?? {}),
-    ],
-  );
-
-  const saved = await q<{ home_goals: number; away_goals: number }>(
-    "select home_goals, away_goals from match_replays where match_id = $1 order by coalesce(game_number, 999), created_at",
+  const existing = await q<{ replay_guid: string; home_goals: number; away_goals: number }>(
+    "select replay_guid, home_goals, away_goals from match_replays where match_id = $1 order by coalesce(game_number, 999), created_at",
     [matchId],
   );
+  const alreadyExists = existing.some((r) => r.replay_guid === guid);
+  if (!alreadyExists) {
+    const existingGames: GameScore[] = existing.map((g) => ({ home: g.home_goals, away: g.away_goals }));
+    if (existingGames.length > 0 && validateSeries(existingGames, m.best_of).ok) {
+      throw new FormError("В серии Bo{bo} уже загружены все нужные игры", { bo: m.best_of });
+    }
+    await q(
+      `insert into match_replays (match_id, uploader_id, replay_guid, game_number, map_name, duration_sec, home_goals, away_goals, player_stats, raw_meta)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       on conflict (match_id, replay_guid) do nothing`,
+      [
+        matchId,
+        user.id,
+        guid,
+        payload.gameNumber ?? null,
+        (payload.mapName ?? "").slice(0, 64),
+        payload.durationSec ? Math.max(0, Math.trunc(payload.durationSec)) : null,
+        hg,
+        ag,
+        JSON.stringify(Array.isArray(payload.playerStats) ? payload.playerStats.slice(0, 12) : []),
+        JSON.stringify(payload.rawMeta ?? {}),
+      ],
+    );
+  }
+
+  const saved = alreadyExists
+    ? existing
+    : await q<{ home_goals: number; away_goals: number }>(
+        "select home_goals, away_goals from match_replays where match_id = $1 order by coalesce(game_number, 999), created_at",
+        [matchId],
+      );
   const games: GameScore[] = saved.map((g) => ({ home: g.home_goals, away: g.away_goals }));
   const check = validateSeries(games, m.best_of);
 

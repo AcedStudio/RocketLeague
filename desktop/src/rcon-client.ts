@@ -12,8 +12,10 @@ export class RconClient {
   ) {}
 
   configure(url: string, password: string) {
+    const urlChanged = this.url !== url;
     this.url = url;
     this.password = password;
+    if (urlChanged && this.ws) this.disconnect();
   }
 
   async connect(): Promise<void> {
@@ -26,7 +28,11 @@ export class RconClient {
         if (!settled) {
           settled = true;
           this.disconnect();
-          reject(new Error("Таймаут подключения к BakkesMod RCON"));
+          reject(
+            new Error(
+              `Не удалось подключиться к BakkesMod RCON (${this.url}). Проверьте, что BakkesMod запущен и в настройках включён RCON.`,
+            ),
+          );
         }
       }, 4000);
 
@@ -54,13 +60,17 @@ export class RconClient {
         this.onStatus(false);
       });
 
-      ws.on("error", (err) => {
+      ws.on("error", () => {
         this.authed = false;
         this.onStatus(false);
         if (!settled) {
           settled = true;
           clearTimeout(timer);
-          reject(err);
+          reject(
+            new Error(
+              `Нет ответа от BakkesMod RCON (${this.url}). Запустите Rocket League с BakkesMod перед подключением.`,
+            ),
+          );
         }
       });
     });

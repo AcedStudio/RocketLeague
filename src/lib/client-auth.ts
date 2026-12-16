@@ -1,7 +1,17 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
+import { NextResponse } from "next/server";
 import { q, one } from "./db";
 import type { User } from "./auth";
+import { FormError } from "./errors";
+import { interpolate } from "./i18n/core";
+
+export function clientErrorResponse(err: unknown): NextResponse {
+  if (err instanceof FormError) {
+    return NextResponse.json({ error: interpolate(err.message, err.params) }, { status: 400 });
+  }
+  throw err;
+}
 
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 

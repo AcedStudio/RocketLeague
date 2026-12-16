@@ -180,6 +180,7 @@ const dict: Dict = {
   "В процессе": "Jarayonda",
   "В разделе «Матчи» соревнования (фильтр «Только мои») или в своём кабинете. Об изменениях расписания приходит уведомление.": "Musobaqaning «Uchrashuvlar» boʻlimida («Faqat meniki» filtri) yoki shaxsiy kabinetingizda. Jadval oʻzgarsa, bildirishnoma keladi.",
   "В серии Bo{bo} не может быть больше {bo} игр": "Bo{bo} seriyasida {bo} tadan koʻp oʻyin boʻlishi mumkin emas",
+  "В серии Bo{bo} уже загружены все нужные игры": "Bo{bo} seriyasida kerakli barcha o‘yinlar allaqachon yuklangan",
   "в среднем до счёта": "hisobgacha o‘rtacha",
   "В ударе": "Zo‘r formada",
   "В этой команде уже нет свободного места": "Bu jamoada boʻsh joy qolmagan",

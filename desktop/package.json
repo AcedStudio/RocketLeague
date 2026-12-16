@@ -1,13 +1,13 @@
 {
   "name": "rl-champ-client",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "RL Championship",
   "description": "RL Championship Windows Client — replay auto-uploader, BakkesMod SOS live bridge, RCON & lobby helper",
   "main": "compiled/main.js",
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.test.json --noEmit",
-    "test": "tsc -p tsconfig.test.json && node --test compiled-test/tests/replay-parser.test.js",
+    "test": "tsc -p tsconfig.test.json && node --test compiled-test/tests/*.test.js",
     "start": "npm run build && electron .",
     "dist": "npm run build && electron-builder --win"
   },
@@ -30,9 +30,11 @@
     "files": [
       "compiled/**/*",
       "src/renderer/**/*",
+      "assets/**/*",
       "package.json"
     ],
     "win": {
+      "icon": "assets/icon.ico",
       "target": [
         "nsis",
         "portable"
@@ -40,7 +42,10 @@
     },
     "nsis": {
       "oneClick": false,
-      "allowToChangeInstallationDirectory": true
+      "allowToChangeInstallationDirectory": true,
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "installerHeaderIcon": "assets/icon.ico"
     }
   }
 }

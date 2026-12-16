@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
-import { authenticateClient } from "@/lib/client-auth";
+import { authenticateClient, clientErrorResponse } from "@/lib/client-auth";
 import { pushLiveTelemetry, type LiveTelemetry } from "@/lib/client-matches";
-import { FormError } from "@/lib/errors";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 
@@ -16,7 +15,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const res = await pushLiveTelemetry(id, user, body);
     return NextResponse.json(res);
   } catch (err) {
-    if (err instanceof FormError) return NextResponse.json({ error: err.message }, { status: 400 });
-    throw err;
+    return clientErrorResponse(err);
   }
 }

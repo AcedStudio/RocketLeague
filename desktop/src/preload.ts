@@ -4,7 +4,11 @@ import type { ClientConfig } from "./types";
 contextBridge.exposeInMainWorld("rlClient", {
   getState: () => ipcRenderer.invoke("state:get"),
   refresh: () => ipcRenderer.invoke("state:refresh"),
+  rescanDiagnostics: () => ipcRenderer.invoke("app:rescan"),
+  launchRocketLeague: () => ipcRenderer.invoke("app:launchRL"),
+  openDir: (dirPath: string) => ipcRenderer.invoke("app:openDir", dirPath),
   authBrowser: () => ipcRenderer.invoke("auth:browser"),
+  authCancel: () => ipcRenderer.invoke("auth:cancel"),
   authToken: (token: string) => ipcRenderer.invoke("auth:token", token),
   logout: () => ipcRenderer.invoke("auth:logout"),
   updateConfig: (patch: Partial<ClientConfig>) => ipcRenderer.invoke("config:update", patch),
@@ -13,6 +17,8 @@ contextBridge.exposeInMainWorld("rlClient", {
   ensureLobby: (matchId: string, custom?: { name?: string; password?: string; region?: string }) =>
     ipcRenderer.invoke("match:lobby", matchId, custom),
   uploadReplay: (matchId: string, swapTeams?: boolean) => ipcRenderer.invoke("match:uploadReplay", matchId, swapTeams),
+  uploadReplayFile: (matchId: string, filePath: string, swapTeams?: boolean) =>
+    ipcRenderer.invoke("match:uploadReplayFile", matchId, filePath, swapTeams),
   rconConnect: () => ipcRenderer.invoke("rcon:connect"),
   rconSend: (cmd: string) => ipcRenderer.invoke("rcon:send", cmd),
   openExternal: (url: string) => ipcRenderer.invoke("shell:open", url),
@@ -20,5 +26,10 @@ contextBridge.exposeInMainWorld("rlClient", {
     const listener = (_e: unknown, payload: unknown) => fn(payload);
     ipcRenderer.on("state:update", listener);
     return () => ipcRenderer.removeListener("state:update", listener);
+  },
+  onNotify: (fn: (payload: { kind: "info" | "ok" | "warn" | "err"; title: string; body: string }) => void) => {
+    const listener = (_e: unknown, payload: { kind: "info" | "ok" | "warn" | "err"; title: string; body: string }) => fn(payload);
+    ipcRenderer.on("ui:notify", listener);
+    return () => ipcRenderer.removeListener("ui:notify", listener);
   },
 });

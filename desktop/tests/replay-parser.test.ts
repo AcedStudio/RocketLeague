@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseReplayHeader, mapReplayTeamsToMatch } from "../src/replay-parser";
+import { parseReplayHeader, mapReplayTeamsToMatch, formatMapName, isPrivateTournamentReplay } from "../src/replay-parser";
 import type { ClientMatch } from "../src/types";
 
 function fstr(s: string): Buffer {
@@ -141,6 +141,12 @@ test("mapReplayTeamsToMatch automatically swaps Blue/Orange when Home joined Ora
     status: "live",
     scheduled_at: null,
     play_by: null,
+    home_checkin_at: null,
+    away_checkin_at: null,
+    checkin_opens_at: null,
+    checkin_closes_at: null,
+    noshow_minutes: 15,
+    referee_only: false,
     home_entry_id: "e1",
     away_entry_id: "e2",
     home_name: "Silence_M",
@@ -159,8 +165,65 @@ test("mapReplayTeamsToMatch automatically swaps Blue/Orange when Home joined Ora
   const res = mapReplayTeamsToMatch(parsed, match);
   assert.equal(res.matched, true);
   if (res.matched) {
+    assert.equal(res.confidence, "high");
     assert.equal(res.team0Side, "away");
     assert.equal(res.homeGoals, 4); // Silence_M was Orange (team1Score=4)
     assert.equal(res.awayGoals, 2); // Medisonku was Blue (team0Score=2)
   }
+});
+
+test("mapReplayTeamsToMatch yields medium confidence when only one side matches (prevents Ranked auto-upload)", () => {
+  const parsed = parseReplayHeader(buildSyntheticReplay());
+  const match: ClientMatch = {
+    id: "m2",
+    competition_id: "c1",
+    competition_name: "LEAGUE1",
+    competition_slug: "rleague1",
+    competition_region: "Europe",
+    mode: "1v1",
+    number: 6,
+    round: 4,
+    stage: "league",
+    best_of: 3,
+    status: "live",
+    scheduled_at: null,
+    play_by: null,
+    home_checkin_at: null,
+    away_checkin_at: null,
+    checkin_opens_at: null,
+    checkin_closes_at: null,
+    noshow_minutes: 15,
+    referee_only: false,
+    home_entry_id: "e1",
+    away_entry_id: "e2",
+    home_name: "Silence_M",
+    away_name: "UnknownOpponent",
+    home_wins: 0,
+    away_wins: 0,
+    lobby_name: null,
+    lobby_password: null,
+    lobby_region: null,
+    replays_count: 0,
+    my_side: "home",
+    can_referee: false,
+    home_players: [{ user_id: "u1", entry_id: "e1", rl_nickname: "Silence_M", rl_id: "Silence_M", epic_id: null, epic_username: "Silence_M", platform: "pc" }],
+    away_players: [{ user_id: "u3", entry_id: "e2", rl_nickname: "SomeoneElse", rl_id: "SomeoneElse", epic_id: null, epic_username: null, platform: "pc" }],
+  };
+  const res = mapReplayTeamsToMatch(parsed, match);
+  assert.equal(res.matched, true);
+  if (res.matched) {
+    assert.equal(res.confidence, "medium");
+  }
+});
+
+test("formatMapName and isPrivateTournamentReplay handle standard Rocket League metadata", () => {
+  assert.equal(formatMapName("Stadium_P"), "DFH Stadium");
+  assert.equal(formatMapName("EuroStadium_Night_P"), "Mannfield");
+  assert.equal(formatMapName("NeoTokyo_Standard_P"), "Neo Tokyo");
+  assert.equal(formatMapName("Custom_Arena_P"), "Custom Arena");
+
+  assert.equal(isPrivateTournamentReplay({ matchType: "Private" }), true);
+  assert.equal(isPrivateTournamentReplay({ matchType: "Lan" }), true);
+  assert.equal(isPrivateTournamentReplay({ matchType: "Online" }), false);
+  assert.equal(isPrivateTournamentReplay({ matchType: "Season" }), false);
 });

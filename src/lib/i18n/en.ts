@@ -180,6 +180,7 @@ const dict: Dict = {
   "В процессе": "In progress\r",
   "В разделе «Матчи» соревнования (фильтр «Только мои») или в своём кабинете. Об изменениях расписания приходит уведомление.": "In the competition’s Matches tab (the “Only mine” filter) or in your dashboard. You get a notification when the schedule changes.\r",
   "В серии Bo{bo} не может быть больше {bo} игр": "A Bo{bo} series can’t have more than {bo} games\r",
+  "В серии Bo{bo} уже загружены все нужные игры": "All required games for this Bo{bo} series are already uploaded",
   "в среднем до счёта": "avg. time to score\r",
   "В ударе": "On fire\r",
   "В этой команде уже нет свободного места": "This team is already full\r",

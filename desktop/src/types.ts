@@ -7,6 +7,9 @@ export type ClientConfig = {
   rconPassword: string;
   autoUploadReplays: boolean;
   autoStreamSos: boolean;
+  soundEnabled: boolean;
+  notificationsEnabled: boolean;
+  minimizeToTray: boolean;
   selectedMatchId: string | null;
   uploadedGuids: string[];
 };
@@ -33,6 +36,16 @@ export type ClientPlayerInfo = {
   platform: string;
 };
 
+export type ClientMatchReplay = {
+  replay_guid: string;
+  game_number: number | null;
+  map_name: string;
+  duration_sec: number | null;
+  home_goals: number;
+  away_goals: number;
+  created_at: string;
+};
+
 export type ClientMatch = {
   id: string;
   competition_id: string;
@@ -47,6 +60,12 @@ export type ClientMatch = {
   status: string;
   scheduled_at: string | null;
   play_by: string | null;
+  home_checkin_at: string | null;
+  away_checkin_at: string | null;
+  checkin_opens_at: string | null;
+  checkin_closes_at: string | null;
+  noshow_minutes: number;
+  referee_only: boolean;
   home_entry_id: string | null;
   away_entry_id: string | null;
   home_name: string | null;
@@ -57,6 +76,7 @@ export type ClientMatch = {
   lobby_password: string | null;
   lobby_region: string | null;
   replays_count: number;
+  replays?: ClientMatchReplay[];
   my_side: "home" | "away" | null;
   can_referee: boolean;
   home_players: ClientPlayerInfo[];
@@ -95,6 +115,8 @@ export type LiveTelemetry = {
   isOT?: boolean;
   homeGoals: number;
   awayGoals: number;
+  homeSeries?: number;
+  awaySeries?: number;
   arena?: string;
   state?: "playing" | "goal" | "ended";
   lastEvent?: string;
@@ -110,12 +132,53 @@ export type LiveTelemetry = {
   }[];
 };
 
+export type ReplayDirProbe = {
+  path: string;
+  exists: boolean;
+  fileCount: number;
+  source: "custom" | "epic" | "steam" | "onedrive";
+};
+
+export type DiagnosticsInfo = {
+  replayDirs: ReplayDirProbe[];
+  watchedDirs: string[];
+  rlInstallMethod: "epic" | "steam" | "exe" | null;
+  rlLaunchTarget: string | null;
+  bakkesModDir: string | null;
+  sosPluginInstalled: boolean;
+  sosCfgPresent: boolean;
+  rconEnabledGuess: boolean | null;
+};
+
+export type DetectedReplaySummary = {
+  filePath: string;
+  fileName: string;
+  replayGuid: string;
+  mapName: string;
+  mapLabel: string;
+  matchType: string;
+  date: string;
+  durationSec: number;
+  team0Score: number;
+  team1Score: number;
+  detectedAt: number;
+  matchedMatchId?: string;
+  status: "uploaded" | "needs_side" | "skipped_non_private" | "skipped_draw" | "error";
+  statusNote: string;
+  players: { name: string; team: number; goals: number; assists: number; saves: number; shots: number; score: number }[];
+};
+
 export type RuntimeStatus = {
   rocketLeagueRunning: boolean;
   bakkesModRunning: boolean;
   sosConnected: boolean;
   rconConnected: boolean;
   watcherActive: boolean;
+  authPending: boolean;
+  lastSyncedAt: string | null;
+  syncError: string | null;
   lastTelemetry: LiveTelemetry | null;
+  diagnostics: DiagnosticsInfo;
+  recentReplays: DetectedReplaySummary[];
   logs: { at: string; level: "info" | "ok" | "warn" | "err"; text: string }[];
 };

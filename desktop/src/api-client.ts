@@ -3,6 +3,8 @@ import { randomBytes } from "node:crypto";
 import type { ClientMatch, ClientUser, LiveTelemetry } from "./types";
 
 export class ApiClient {
+  private pendingAuthCancel: (() => void) | null = null;
+
   constructor(private serverUrl: string, private token: string | null) {}
 
   setServerUrl(url: string) {
@@ -11,6 +13,13 @@ export class ApiClient {
 
   setToken(token: string | null) {
     this.token = token;
+  }
+
+  abortBrowserAuth() {
+    if (this.pendingAuthCancel) {
+      this.pendingAuthCancel();
+      this.pendingAuthCancel = null;
+    }
   }
 
   private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -25,7 +34,12 @@ export class ApiClient {
       signal: AbortSignal.timeout(12_000),
     });
     const text = await res.text();
-    const json = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+    let json: Record<string, unknown> = {};
+    try {
+      json = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+    } catch {
+      throw new Error(`Сервер вернул некорректный ответ (HTTP ${res.status})`);
+    }
     if (!res.ok) {
       throw new Error(String(json.error || `HTTP ${res.status}`));
     }
@@ -87,11 +101,31 @@ export class ApiClient {
     });
   }
 
-  /** Starts a one-shot localhost callback server and returns the URL to open in the user's browser. */
+  /** Starts a one-shot localhost callback server and opens browser link for 1-click user consent. */
   async startBrowserAuth(openExternal: (url: string) => Promise<void>): Promise<{ token: string; user: ClientUser }> {
+    this.abortBrowserAuth();
     const state = randomBytes(16).toString("hex");
     return new Promise((resolve, reject) => {
       let settled = false;
+      const cleanup = () => {
+        clearTimeout(timer);
+        if (this.pendingAuthCancel === cancelFn) this.pendingAuthCancel = null;
+        try {
+          server.close();
+        } catch {
+          // ignore
+        }
+      };
+
+      const cancelFn = () => {
+        if (!settled) {
+          settled = true;
+          cleanup();
+          reject(new Error("Авторизация отменена пользователем"));
+        }
+      };
+      this.pendingAuthCancel = cancelFn;
+
       const server = http.createServer(async (req, res) => {
         try {
           const u = new URL(req.url ?? "/", "http://127.0.0.1");
@@ -117,8 +151,7 @@ export class ApiClient {
           );
           if (!settled) {
             settled = true;
-            clearTimeout(timer);
-            server.close();
+            cleanup();
             resolve(exchanged);
           }
         } catch (err) {
@@ -126,8 +159,7 @@ export class ApiClient {
           res.end("<h2>Не удалось обменять код авторизации.</h2>");
           if (!settled) {
             settled = true;
-            clearTimeout(timer);
-            server.close();
+            cleanup();
             reject(err);
           }
         }
@@ -136,25 +168,26 @@ export class ApiClient {
       const timer = setTimeout(() => {
         if (!settled) {
           settled = true;
-          server.close();
-          reject(new Error("Время ожидания авторизации в браузере истекло (3 мин)"));
+          cleanup();
+          reject(new Error("Время ожидания входа истекло (3 мин). Нажмите кнопку ещё раз."));
         }
       }, 180_000);
 
       server.listen(0, "127.0.0.1", () => {
         const addr = server.address();
         if (!addr || typeof addr === "string") {
-          clearTimeout(timer);
-          server.close();
-          reject(new Error("Failed to bind local auth callback server"));
+          if (!settled) {
+            settled = true;
+            cleanup();
+            reject(new Error("Failed to bind local auth callback server"));
+          }
           return;
         }
         const link = `${this.serverUrl}/client-link?port=${addr.port}&state=${state}&label=${encodeURIComponent(process.env.COMPUTERNAME || "Windows PC")}`;
         openExternal(link).catch((err) => {
           if (!settled) {
             settled = true;
-            clearTimeout(timer);
-            server.close();
+            cleanup();
             reject(err);
           }
         });

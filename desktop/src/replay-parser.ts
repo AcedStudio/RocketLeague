@@ -1,8 +1,46 @@
 import type { ClientMatch, ClientPlayerInfo, ParsedReplay, ReplayPlayerStat } from "./types";
 
+const ARENA_NAMES: Record<string, string> = {
+  stadium: "DFH Stadium",
+  park: "Beckwith Park",
+  eurostadium: "Mannfield",
+  utopiastadium: "Utopia Coliseum",
+  wasteland: "Wasteland",
+  neotokyo: "Neo Tokyo",
+  underwater: "Aquadome",
+  arc: "Starbase ARC",
+  farm: "Farmstead",
+  beach: "Salty Shores",
+  chinatown: "Forbidden Temple",
+  music: "Neon Fields",
+  outlaw: "Deadeye Canyon",
+  sovereign: "Sovereign Heights",
+  street: "Estadio Vida",
+  fencing: "Drift Woods",
+  trainstation: "Urban Central",
+  cs: "Champions Field",
+  throwbackstadium: "Throwback Stadium",
+};
+
+/** Maps internal Rocket League arena codes (e.g. `Stadium_P` or `EuroStadium_Night_P`) to display names. */
+export function formatMapName(raw: string | null | undefined): string {
+  const s = (raw ?? "").trim();
+  if (!s) return "Неизвестная арена";
+  const base = s.split("_")[0].toLowerCase();
+  if (ARENA_NAMES[base]) return ARENA_NAMES[base];
+  return s.replace(/_[pP]$/, "").replace(/_/g, " ");
+}
+
+/** Returns true when a replay came from a Private / LAN lobby (safe candidate for automatic tournament upload). */
+export function isPrivateTournamentReplay(parsed: Pick<ParsedReplay, "matchType">): boolean {
+  const mt = (parsed.matchType ?? "").trim().toLowerCase();
+  if (!mt) return true;
+  return mt === "private" || mt === "lan";
+}
+
 class Reader {
   pos = 0;
-  constructor(private readonly buf: Buffer, private readonly limit: number) {}
+  constructor(private readonly buf: Buffer, readonly limit: number) {}
 
   remaining() {
     return this.limit - this.pos;
@@ -84,7 +122,7 @@ function readDict(r: Reader): Record<string, unknown> {
       out[name] = r.fstr();
     } else if (type === "ByteProperty") {
       const enumType = r.fstr();
-      if (enumType === "None") {
+      if (enumType === "None" || !enumType) {
         if (dataSize === 1) out[name] = r.u8();
         else {
           out[name] = null;
@@ -94,13 +132,22 @@ function readDict(r: Reader): Record<string, unknown> {
         out[name] = r.fstr();
       }
     } else if (type === "ArrayProperty") {
+      const startPos = r.pos;
       const count = r.i32();
+      if (count < 0 || count > 10_000) throw new Error(`Invalid ArrayProperty count ${count}`);
       const arr: Record<string, unknown>[] = [];
       for (let i = 0; i < count; i++) arr.push(readDict(r));
       out[name] = arr;
+      if (dataSize >= 4 && startPos + dataSize <= r.limit && r.pos < startPos + dataSize) {
+        r.pos = startPos + dataSize;
+      }
     } else if (type === "StructProperty") {
       r.fstr(); // struct name
+      const startPos = r.pos;
       out[name] = readDict(r);
+      if (dataSize > 0 && startPos + dataSize <= r.limit && r.pos < startPos + dataSize) {
+        r.pos = startPos + dataSize;
+      }
     } else {
       r.skip(dataSize);
     }
@@ -110,10 +157,10 @@ function readDict(r: Reader): Record<string, unknown> {
 
 /** Parses the uncompressed Unreal header dictionary of a Rocket League .replay file. */
 export function parseReplayHeader(buf: Buffer): ParsedReplay {
-  if (buf.length < 24) throw new Error("Replay file is too small");
+  if (buf.length < 24) throw new Error("Файл реплея слишком мал или повреждён");
   const headerSize = buf.readInt32LE(0);
   if (headerSize <= 16 || headerSize + 8 > buf.length) {
-    throw new Error(`Invalid replay header size: ${headerSize}`);
+    throw new Error(`Некорректный заголовок реплея (${headerSize} байт)`);
   }
   const r = new Reader(buf, 8 + headerSize);
   r.pos = 8; // skip headerSize + headerCrc
@@ -125,7 +172,7 @@ export function parseReplayHeader(buf: Buffer): ParsedReplay {
   }
   const gameType = r.fstr();
   if (!gameType.includes("Replay")) {
-    throw new Error(`Unexpected replay game type: ${gameType}`);
+    throw new Error(`Неизвестный тип реплея: ${gameType}`);
   }
   const props = readDict(r);
 
@@ -225,10 +272,10 @@ export function mapReplayTeamsToMatch(replay: ParsedReplay, match: ClientMatch):
 
   if ((t0Home > 0 || t1Away > 0) && t0Away === 0 && t1Home === 0) {
     team0Side = "home";
-    confidence = t0Home > 0 && t1Away > 0 ? "high" : "medium";
+    confidence = (t0Home > 0 && t1Away > 0) ? "high" : "medium";
   } else if ((t0Away > 0 || t1Home > 0) && t0Home === 0 && t1Away === 0) {
     team0Side = "away";
-    confidence = t0Away > 0 && t1Home > 0 ? "high" : "medium";
+    confidence = (t0Away > 0 && t1Home > 0) ? "high" : "medium";
   }
 
   if (!team0Side) {
