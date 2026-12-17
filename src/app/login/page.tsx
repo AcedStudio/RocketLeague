@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { login } from "../actions/auth";
 import { getUser } from "@/lib/auth";
@@ -15,9 +16,9 @@ export async function generateMetadata() {
 }
 
 export default async function LoginPage({ searchParams }: { searchParams: SP }) {
-  const t = await getT();
-  const sp = await searchParams;
-  const next = pick(sp, "next") || "/me";
+  const [t, sp, hdrs] = await Promise.all([getT(), searchParams, headers()]);
+  const inApp = (hdrs.get("user-agent") ?? "").includes("RLChampClient");
+  const next = pick(sp, "next") || (inApp ? "/play" : "/app");
   if (await getUser()) redirect(next.startsWith("/") ? next : "/me");
   return (
     <div className="wrap section" style={{ maxWidth: 480 }}>

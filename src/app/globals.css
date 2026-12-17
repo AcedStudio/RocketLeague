@@ -2006,3 +2006,25 @@ body:has(.live-page.stream) .topbar, body:has(.live-page.stream) .footer, body:h
 }
 @keyframes sheet-in { from { transform: translateY(24px); opacity: 0; } }
 @media (min-width: 1024px) { .mobile-nav, .mnav-scrim { display: none !important; } }
+
+/* ======================= DESKTOP LAUNCHER GATEWAY & IN-APP SHELL ======================= */
+body.in-desktop-app { padding-bottom: 0 !important; }
+body.in-desktop-app .topbar,
+body.in-desktop-app .tabbar,
+body.in-desktop-app .mobile-nav,
+body.in-desktop-app .mnav-scrim,
+body.in-desktop-app .footer { display: none !important; }
+body.in-desktop-app #main { padding-top: 10px; }
+
+.app-gateway-hero {
+  background: linear-gradient(135deg, rgba(2, 159, 252, 0.16), rgba(217, 173, 80, 0.1) 60%, rgba(12, 35, 68, 0.94));
+  border-color: rgba(136, 237, 255, 0.32);
+}
+.app-gateway-strip {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  padding: 16px 20px; border-radius: 18px;
+  background: linear-gradient(135deg, rgba(17, 45, 85, 0.92), rgba(8, 26, 50, 0.96));
+  border: 1px solid rgba(55, 190, 254, 0.35);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
+  margin-top: 18px;
+}

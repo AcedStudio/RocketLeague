@@ -50,6 +50,20 @@ export class ApiClient {
     return this.request<{ user: ClientUser; permissions: { isReferee: boolean; isAdmin: boolean } }>("/api/client/me");
   }
 
+  async exchangeCode(code: string) {
+    return this.request<{ token: string; user: ClientUser }>("/api/client/auth/exchange", {
+      method: "POST",
+      body: JSON.stringify({ code, label: `Windows (${process.env.COMPUTERNAME || "PC"})` }),
+    });
+  }
+
+  async mintWebTicket(nextPath = "/") {
+    return this.request<{ ok: boolean; url: string }>("/api/client/web-ticket", {
+      method: "POST",
+      body: JSON.stringify({ next: nextPath }),
+    });
+  }
+
   async matches() {
     const res = await this.request<{ matches: ClientMatch[] }>("/api/client/matches");
     return res.matches;

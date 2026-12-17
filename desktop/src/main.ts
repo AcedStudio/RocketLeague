@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Tray, Menu, ipcMain, dialog, shell, nativeImage, Notification } from "electron";
+import { app, BrowserWindow, Tray, Menu, ipcMain, dialog, shell, nativeImage, Notification, WebContentsView } from "electron";
 import path from "node:path";
 import fs from "node:fs";
 import { execFile } from "node:child_process";
@@ -21,10 +21,13 @@ import type {
 const execFileAsync = promisify(execFile);
 
 let win: BrowserWindow | null = null;
+let webView: WebContentsView | null = null;
 let tray: Tray | null = null;
 let isQuitting = false;
 let emitTimer: NodeJS.Timeout | null = null;
 let lastEmitAt = 0;
+let syncedWebToken: string | null = null;
+let pendingDeepLink: string | null = extractDeepLink(process.argv);
 
 const DEFAULT_CONFIG: ClientConfig = {
   serverUrl: "https://rlchamp.uz",
@@ -69,6 +72,21 @@ const status: RuntimeStatus = {
   recentReplays: [],
   logs: [],
 };
+
+function extractDeepLink(argv: string[]): string | null {
+  return argv.find((a) => typeof a === "string" && /^rlchamp:\/\//i.test(a.trim()))?.trim() ?? null;
+}
+
+function isAllowedServerOrigin(candidate: string): boolean {
+  try {
+    const u = new URL(candidate);
+    if (u.protocol === "https:" && (u.hostname === "rlchamp.uz" || u.hostname === "www.rlchamp.uz")) return true;
+    if (u.protocol === "http:" && (u.hostname === "localhost" || u.hostname === "127.0.0.1")) return true;
+    return false;
+  } catch {
+    return false;
+  }
+}
 
 function getDocRoots(): string[] {
   try {
@@ -140,7 +158,7 @@ function notifyUser(kind: "info" | "ok" | "warn" | "err", title: string, body: s
     try {
       new Notification({ title, body, icon: loadBrandIcon() }).show();
     } catch {
-      // ignore desktop toast failures
+      // ignore
     }
   }
 }
@@ -187,10 +205,7 @@ const rcon = new RconClient(
 );
 
 function recordRecentReplay(entry: DetectedReplaySummary) {
-  status.recentReplays = [
-    entry,
-    ...status.recentReplays.filter((x) => x.filePath !== entry.filePath),
-  ].slice(0, 10);
+  status.recentReplays = [entry, ...status.recentReplays.filter((x) => x.filePath !== entry.filePath)].slice(0, 10);
   emitState();
 }
 
@@ -316,7 +331,6 @@ const watcher = new ReplayWatcher(
       return;
     }
 
-    // Strict auto-upload: require BOTH sides confidently matched so Ranked/1-sided private games never mis-submit.
     for (const m of matches) {
       const mapped = mapReplayTeamsToMatch(parsed, m);
       if (mapped.matched && mapped.confidence === "high") {
@@ -468,13 +482,151 @@ function loadBrandIcon() {
   return nativeImage.createFromBitmap(raw, { width: size, height: size });
 }
 
+function emitWebNav() {
+  if (!win || win.isDestroyed() || !webView) return;
+  const wc = webView.webContents;
+  const url = wc.getURL();
+  let routePath = "/";
+  try {
+    const u = new URL(url);
+    routePath = u.pathname + u.search;
+  } catch {
+    // ignore
+  }
+  win.webContents.send("view:nav", {
+    url,
+    path: routePath,
+    canGoBack: wc.canGoBack(),
+    canGoForward: wc.canGoForward(),
+    loading: wc.isLoading(),
+    title: wc.getTitle(),
+  });
+}
+
+function ensureWebView(): WebContentsView {
+  if (webView) return webView;
+  webView = new WebContentsView({
+    webPreferences: {
+      partition: "persist:rlchamp",
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  const baseUa = win?.webContents.getUserAgent() || "Mozilla/5.0";
+  webView.webContents.setUserAgent(`${baseUa} RLChampClient/2.0`);
+  webView.setVisible(false);
+
+  const wc = webView.webContents;
+  wc.on("did-start-loading", emitWebNav);
+  wc.on("did-stop-loading", emitWebNav);
+  wc.on("did-navigate", emitWebNav);
+  wc.on("did-navigate-in-page", emitWebNav);
+  wc.on("page-title-updated", emitWebNav);
+  wc.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) {
+      void shell.openExternal(url);
+    }
+    return { action: "deny" };
+  });
+
+  win?.contentView.addChildView(webView);
+  return webView;
+}
+
+async function navigateEmbeddedSite(routePath: string, bounds?: { x: number; y: number; width: number; height: number }) {
+  if (!win) return;
+  const cleanPath = routePath.startsWith("/") ? routePath : `/${routePath}`;
+  const v = ensureWebView();
+  if (bounds && bounds.width > 10 && bounds.height > 10) {
+    v.setBounds({
+      x: Math.round(bounds.x),
+      y: Math.round(bounds.y),
+      width: Math.round(bounds.width),
+      height: Math.round(bounds.height),
+    });
+  }
+  v.setVisible(true);
+
+  if (config.token && syncedWebToken !== config.token) {
+    try {
+      const ticket = await api.mintWebTicket(cleanPath);
+      syncedWebToken = config.token;
+      await v.webContents.loadURL(`${config.serverUrl}${ticket.url}`);
+      return;
+    } catch (err) {
+      addLog("warn", `Web SSO: ${(err as Error).message}`);
+    }
+  }
+  await v.webContents.loadURL(`${config.serverUrl}${cleanPath}`);
+}
+
+function showWindow() {
+  if (!win) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+async function handleDeepLink(rawUrl: string) {
+  showWindow();
+  let u: URL;
+  try {
+    u = new URL(rawUrl);
+  } catch {
+    return;
+  }
+  if (u.protocol.toLowerCase() !== "rlchamp:") return;
+
+  const action = (u.hostname || u.pathname.replace(/^\/+/, "")).toLowerCase();
+  const serverParam = u.searchParams.get("server");
+  if (serverParam && isAllowedServerOrigin(serverParam)) {
+    config.serverUrl = serverParam.replace(/\/+$/, "");
+    api.setServerUrl(config.serverUrl);
+    saveConfig();
+  }
+
+  if (action === "auth") {
+    const code = u.searchParams.get("code");
+    if (!code) return;
+    try {
+      addLog("info", "Подключаем аккаунт по ссылке с сайта…");
+      const exchanged = await api.exchangeCode(code);
+      config.token = exchanged.token;
+      api.setToken(exchanged.token);
+      syncedWebToken = null;
+      saveConfig();
+      await refreshAccountAndMatches();
+      addLog("ok", `Вход с сайта выполнен: ${exchanged.user.rl_nickname}`);
+      notifyUser("ok", "RL Champ Client подключён!", `Добро пожаловать, ${exchanged.user.rl_nickname}`, true);
+      win?.webContents.send("app:deeplink", { tab: "matches" });
+    } catch (err) {
+      addLog("err", `Ошибка deep-link входа: ${(err as Error).message}`);
+      notifyUser("err", "Ошибка входа с сайта", (err as Error).message);
+    }
+  } else if (action === "open") {
+    const p = u.searchParams.get("path") || "/";
+    if (p.startsWith("/")) {
+      win?.webContents.send("app:deeplink", { tab: "web", path: p });
+    }
+  } else if (action === "match") {
+    const matchId = u.pathname.replace(/^\/+/, "") || u.searchParams.get("id") || "";
+    if (matchId) {
+      config.selectedMatchId = matchId;
+      saveConfig();
+      emitState();
+    }
+    win?.webContents.send("app:deeplink", { tab: "matches", matchId });
+  }
+}
+
 function createWindow() {
   win = new BrowserWindow({
-    width: 1180,
-    height: 820,
-    minWidth: 920,
-    minHeight: 640,
-    backgroundColor: "#081a32",
+    width: 1320,
+    height: 860,
+    minWidth: 980,
+    minHeight: 660,
+    backgroundColor: "#050d1d",
     icon: loadBrandIcon(),
     title: "RL Champ Client",
     webPreferences: {
@@ -496,10 +648,10 @@ function createWindow() {
 function createTray() {
   const icon = loadBrandIcon().resize({ width: 16, height: 16 });
   tray = new Tray(icon);
-  tray.setToolTip("RL Champ Client — Rocket League Tournament Bridge");
+  tray.setToolTip("RL Champ Client — Турнирный лаунчер");
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: "Открыть RL Champ Client", click: () => win?.show() },
+      { label: "Открыть RL Champ Client", click: showWindow },
       { label: "Обновить матчи", click: () => void refreshAccountAndMatches() },
       { type: "separator" },
       {
@@ -511,7 +663,7 @@ function createTray() {
       },
     ]),
   );
-  tray.on("double-click", () => win?.show());
+  tray.on("double-click", showWindow);
 }
 
 function setupIpc() {
@@ -567,6 +719,7 @@ function setupIpc() {
       });
       config.token = res.token;
       api.setToken(res.token);
+      syncedWebToken = null;
       saveConfig();
       status.authPending = false;
       addLog("ok", `Вход выполнен: ${res.user.rl_nickname}`);
@@ -592,6 +745,7 @@ function setupIpc() {
     const clean = token.trim();
     api.setToken(clean || null);
     config.token = clean || null;
+    syncedWebToken = null;
     saveConfig();
     await refreshAccountAndMatches();
     if (user) {
@@ -605,18 +759,25 @@ function setupIpc() {
     api.abortBrowserAuth();
     config.token = null;
     api.setToken(null);
+    syncedWebToken = null;
     user = null;
     matches = [];
     status.authPending = false;
     status.syncError = null;
+    if (webView) {
+      webView.setVisible(false);
+      await webView.webContents.session.clearStorageData({ storages: ["cookies"] }).catch(() => {});
+    }
     saveConfig();
     emitState();
     addLog("info", "Выход выполнен");
   });
 
   ipcMain.handle("config:update", async (_e, patch: Partial<ClientConfig>) => {
+    const serverChanged = patch.serverUrl && patch.serverUrl !== config.serverUrl;
     config = { ...config, ...patch };
     api.setServerUrl(config.serverUrl);
+    if (serverChanged) syncedWebToken = null;
     sos.setUrl(config.sosUrl);
     rcon.configure(config.rconUrl, config.rconPassword);
     refreshDiagnostics();
@@ -695,32 +856,85 @@ function setupIpc() {
   ipcMain.handle("shell:open", async (_e, url: string) => {
     if (/^https?:\/\//i.test(url)) await shell.openExternal(url);
   });
+
+  ipcMain.handle("view:navigate", async (_e, routePath: string, bounds?: { x: number; y: number; width: number; height: number }) => {
+    await navigateEmbeddedSite(routePath, bounds);
+  });
+
+  ipcMain.handle("view:bounds", (_e, bounds: { x: number; y: number; width: number; height: number }) => {
+    if (!webView || !bounds || bounds.width <= 10 || bounds.height <= 10) return;
+    webView.setBounds({
+      x: Math.round(bounds.x),
+      y: Math.round(bounds.y),
+      width: Math.round(bounds.width),
+      height: Math.round(bounds.height),
+    });
+  });
+
+  ipcMain.handle("view:hide", () => {
+    webView?.setVisible(false);
+  });
+
+  ipcMain.handle("view:back", () => {
+    if (webView?.webContents.canGoBack()) webView.webContents.goBack();
+  });
+
+  ipcMain.handle("view:forward", () => {
+    if (webView?.webContents.canGoForward()) webView.webContents.goForward();
+  });
+
+  ipcMain.handle("view:reload", () => {
+    webView?.webContents.reload();
+  });
 }
 
-app.whenReady().then(async () => {
-  app.setAppUserModelId("uz.rlchamp.client");
-  loadConfig();
-  api.setServerUrl(config.serverUrl);
-  api.setToken(config.token);
-  sos.setUrl(config.sosUrl);
-  rcon.configure(config.rconUrl, config.rconPassword);
+const gotSingleLock = app.requestSingleInstanceLock();
+if (!gotSingleLock) {
+  app.quit();
+} else {
+  app.on("second-instance", (_e, argv) => {
+    showWindow();
+    const link = extractDeepLink(argv);
+    if (link) void handleDeepLink(link);
+  });
 
-  setupIpc();
-  createWindow();
-  createTray();
+  if (process.defaultApp && process.argv.length >= 2) {
+    app.setAsDefaultProtocolClient("rlchamp", process.execPath, [path.resolve(process.argv[1])]);
+  } else {
+    app.setAsDefaultProtocolClient("rlchamp");
+  }
 
-  refreshDiagnostics();
-  watcher.start();
-  sos.start();
-  void pollProcesses();
-  void refreshAccountAndMatches();
+  app.whenReady().then(async () => {
+    app.setAppUserModelId("uz.rlchamp.client");
+    loadConfig();
+    api.setServerUrl(config.serverUrl);
+    api.setToken(config.token);
+    sos.setUrl(config.sosUrl);
+    rcon.configure(config.rconUrl, config.rconPassword);
 
-  setInterval(() => {
+    setupIpc();
+    createWindow();
+    createTray();
+
     refreshDiagnostics();
+    watcher.start();
+    sos.start();
     void pollProcesses();
-  }, 5000);
-  setInterval(() => void refreshAccountAndMatches(), 20_000);
-});
+    await refreshAccountAndMatches();
+
+    if (pendingDeepLink) {
+      const link = pendingDeepLink;
+      pendingDeepLink = null;
+      await handleDeepLink(link);
+    }
+
+    setInterval(() => {
+      refreshDiagnostics();
+      void pollProcesses();
+    }, 5000);
+    setInterval(() => void refreshAccountAndMatches(), 20_000);
+  });
+}
 
 app.on("before-quit", () => {
   isQuitting = true;

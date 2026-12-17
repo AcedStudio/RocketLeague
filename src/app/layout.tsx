@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
+import { headers } from "next/headers";
 import { Icon } from "@/components/Icon";
 import { Avatar } from "@/components/Badge";
 import { Unbounded, Onest } from "next/font/google";
@@ -35,7 +36,8 @@ export const viewport: Viewport = { themeColor: "#081A32", width: "device-width"
 
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [user, settings, t] = await Promise.all([getUser(), getSettings(), getT()]);
+  const [user, settings, t, hdrs] = await Promise.all([getUser(), getSettings(), getT(), headers()]);
+  const inApp = (hdrs.get("user-agent") ?? "").includes("RLChampClient");
   const judging = user
     ? isAdmin(user.role) ||
       !!(await one("select 1 from matches where referee_user_id = $1 and status <> 'completed' limit 1", [user.id]).catch(() => null))
@@ -57,6 +59,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     { href: "/shop", label: t("Магазин"), icon: "ui-shop" },
     { href: "/bets", label: t("Прогнозы"), icon: "ui-bets" },
     { href: "/story", label: t("Путь чемпиона"), icon: "ui-story" },
+    { href: "/app", label: t("Программа (.exe)"), icon: "ui-play" },
     { href: "/rules", label: t("Правила"), icon: "ui-rules" },
   ];
   const TABS = [
@@ -69,7 +72,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     { title: t("Играть"), links: [PRIMARY[0], MORE[0], PRIMARY[1], PRIMARY[3]] },
     { title: t("Сообщество"), links: [PRIMARY[2], MORE[1], MORE[2], MORE[3]] },
     { title: t("Награды"), links: [MORE[4], MORE[5], MORE[6], MORE[7], MORE[8]] },
-    { title: t("Помощь"), links: [MORE[9], { href: "/faq", label: t("Вопросы и ответы"), icon: "ui-bell" }, { href: "/contacts", label: t("Контакты"), icon: "ui-bell" }] },
+    { title: t("Помощь"), links: [MORE[9], MORE[10], { href: "/faq", label: t("Вопросы и ответы"), icon: "ui-bell" }, { href: "/contacts", label: t("Контакты"), icon: "ui-bell" }] },
   ];
   const me = user && dbConfigured()
     ? await one<{ n: number; avatar: string | null }>(
@@ -83,7 +86,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
   return (
     <html lang={t.locale} className={`${display.variable} ${text.variable}`}>
-      <body>
+      <body className={inApp ? "in-desktop-app" : undefined}>
         <I18nProvider locale={t.locale} dict={DICTS[t.locale]}>
         <header className="topbar">
           <div className="wrap">

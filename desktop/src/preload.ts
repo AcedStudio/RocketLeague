@@ -1,6 +1,8 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type { ClientConfig } from "./types";
 
+export type Rect = { x: number; y: number; width: number; height: number };
+
 contextBridge.exposeInMainWorld("rlClient", {
   getState: () => ipcRenderer.invoke("state:get"),
   refresh: () => ipcRenderer.invoke("state:refresh"),
@@ -22,6 +24,12 @@ contextBridge.exposeInMainWorld("rlClient", {
   rconConnect: () => ipcRenderer.invoke("rcon:connect"),
   rconSend: (cmd: string) => ipcRenderer.invoke("rcon:send", cmd),
   openExternal: (url: string) => ipcRenderer.invoke("shell:open", url),
+  webNavigate: (routePath: string, bounds?: Rect) => ipcRenderer.invoke("view:navigate", routePath, bounds),
+  webSetBounds: (bounds: Rect) => ipcRenderer.invoke("view:bounds", bounds),
+  webHide: () => ipcRenderer.invoke("view:hide"),
+  webBack: () => ipcRenderer.invoke("view:back"),
+  webForward: () => ipcRenderer.invoke("view:forward"),
+  webReload: () => ipcRenderer.invoke("view:reload"),
   onState: (fn: (payload: unknown) => void) => {
     const listener = (_e: unknown, payload: unknown) => fn(payload);
     ipcRenderer.on("state:update", listener);
@@ -31,5 +39,15 @@ contextBridge.exposeInMainWorld("rlClient", {
     const listener = (_e: unknown, payload: { kind: "info" | "ok" | "warn" | "err"; title: string; body: string }) => fn(payload);
     ipcRenderer.on("ui:notify", listener);
     return () => ipcRenderer.removeListener("ui:notify", listener);
+  },
+  onWebNav: (fn: (payload: { url: string; path: string; canGoBack: boolean; canGoForward: boolean; loading: boolean; title: string }) => void) => {
+    const listener = (_e: unknown, payload: { url: string; path: string; canGoBack: boolean; canGoForward: boolean; loading: boolean; title: string }) => fn(payload);
+    ipcRenderer.on("view:nav", listener);
+    return () => ipcRenderer.removeListener("view:nav", listener);
+  },
+  onDeepLinkRoute: (fn: (payload: { tab: string; path?: string; matchId?: string }) => void) => {
+    const listener = (_e: unknown, payload: { tab: string; path?: string; matchId?: string }) => fn(payload);
+    ipcRenderer.on("app:deeplink", listener);
+    return () => ipcRenderer.removeListener("app:deeplink", listener);
   },
 });

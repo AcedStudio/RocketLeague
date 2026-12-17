@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { signup } from "../actions/auth";
 import { getUser, getDiscordPending, getEpicPending } from "@/lib/auth";
@@ -15,9 +16,9 @@ export async function generateMetadata() {
 }
 
 export default async function SignupPage({ searchParams }: { searchParams: SP }) {
-  const t = await getT();
-  const sp = await searchParams;
-  const next = pick(sp, "next") || "/competitions";
+  const [t, sp, hdrs] = await Promise.all([getT(), searchParams, headers()]);
+  const inApp = (hdrs.get("user-agent") ?? "").includes("RLChampClient");
+  const next = pick(sp, "next") || (inApp ? "/competitions" : "/app?welcome=1");
   if (await getUser()) redirect(next.startsWith("/") ? next : "/me");
   const [discord, epic] = await Promise.all([getDiscordPending(), getEpicPending()]);
   const linked = !!(discord || epic);

@@ -12,17 +12,38 @@
       <div class="brand">
         <img class="brand-icon" src="../../assets/icon.png" alt="RL Champ" />
         <div>
-          <strong>RL Champ Client</strong>
-          <small>Помощник турниров rlchamp.uz</small>
+          <strong>RL CHAMP</strong>
+          <small>Desktop Launcher v2.0</small>
         </div>
       </div>
+
+      <div class="web-controls" id="webControls" hidden>
+        <button class="icon-btn" id="btnBack" title="Назад">←</button>
+        <button class="icon-btn" id="btnFwd" title="Вперёд">→</button>
+        <button class="icon-btn" id="btnReload" title="Обновить страницу">↻</button>
+        <span class="url-pill" id="webUrlBadge">/</span>
+        <button class="btn btn-ghost btn-sm" id="btnOpenExt" title="Открыть эту страницу в обычном браузере">↗ Браузер</button>
+      </div>
+
       <div class="pills" id="statusPills"></div>
-      <nav class="tabs" id="navTabs"></nav>
       <div class="top-right" id="userBar"></div>
     </header>
 
     <div class="toast-host" id="toastHost"></div>
-    <main id="app"></main>
+
+    <div class="shell" id="shell">
+      <aside class="sidebar" id="sidebar" hidden></aside>
+      <section class="stage" id="stage">
+        <main id="app"></main>
+        <div class="web-frame" id="webFrame" hidden>
+          <div class="web-subbar" id="webSubbar"></div>
+          <div class="web-host" id="webHost">
+            <div class="web-loading muted">Загружаем RL Championship…</div>
+          </div>
+        </div>
+      </section>
+    </div>
+
     <script src="./renderer.js"></script>
   </body>
 </html>

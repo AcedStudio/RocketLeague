@@ -1,6 +1,6 @@
 {
   "name": "rl-champ-client",
-  "version": "1.1.0",
+  "version": "2.0.0",
   "author": "RL Championship",
   "description": "RL Championship Windows Client — replay auto-uploader, BakkesMod SOS live bridge, RCON & lobby helper",
   "main": "compiled/main.js",
@@ -24,6 +24,14 @@
   "build": {
     "appId": "uz.rlchamp.client",
     "productName": "RL Champ Client",
+    "protocols": [
+      {
+        "name": "RL Champ Protocol",
+        "schemes": [
+          "rlchamp"
+        ]
+      }
+    ],
     "directories": {
       "output": "dist"
     },

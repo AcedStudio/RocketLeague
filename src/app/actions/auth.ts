@@ -78,7 +78,7 @@ export async function signup(fd: FormData) {
       (await cookies()).delete(EPIC_PENDING_COOKIE);
     }
   });
-  redirect(next === "/" || next === "/me" ? "/start" : next);
+  redirect(next === "/" || next === "/me" ? "/app?welcome=1" : next);
 }
 
 export async function login(fd: FormData) {

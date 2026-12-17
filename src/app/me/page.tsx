@@ -243,10 +243,13 @@ export default async function Me({ searchParams }: { searchParams: SP }) {
                 ))}
               </div>
             )}
-            <form action={generateClientTokenAction} className="row" style={{ gap: 8 }}>
-              <input type="hidden" name="label" value="Windows Client" />
-              <SubmitButton className="btn btn-ghost btn-sm">{t("Создать токен вручную")}</SubmitButton>
-            </form>
+            <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+              <Link href="/app" className="btn btn-gold btn-sm">{t("Открыть / скачать (.exe)")}</Link>
+              <form action={generateClientTokenAction}>
+                <input type="hidden" name="label" value="Windows Client" />
+                <SubmitButton className="btn btn-ghost btn-sm">{t("Создать токен вручную")}</SubmitButton>
+              </form>
+            </div>
           </section>
           <section className="panel stack">
             <h3>Discord</h3>

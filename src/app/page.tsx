@@ -1,6 +1,7 @@
 import { StartNudge } from "@/components/StartNudge";
 import { EventBanner } from "@/components/EventBanner";
 import Link from "next/link";
+import { headers } from "next/headers";
 import { dbConfigured, one, q } from "@/lib/db";
 import { getFeaturedCompetition, listCompetitions, getAnnouncements, entryCounts, getMatches, getSettings } from "@/lib/data";
 import { getUser } from "@/lib/auth";
@@ -18,7 +19,7 @@ export default async function Home({ searchParams }: { searchParams: SP }) {
   const t = await getT();
   const sp = await searchParams;
   if (!dbConfigured()) return <SetupNotice />;
-  const [settings, featured, comps, news, user, totals] = await Promise.all([
+  const [settings, featured, comps, news, user, totals, hdrs] = await Promise.all([
     getSettings(),
     getFeaturedCompetition(),
     listCompetitions(),
@@ -29,7 +30,9 @@ export default async function Home({ searchParams }: { searchParams: SP }) {
               (select coalesce(sum(home_goals + away_goals), 0)::int from matches where status = 'completed') as goals,
               (select count(*)::int from users) as players`,
     ),
+    headers(),
   ]);
+  const inApp = (hdrs.get("user-agent") ?? "").includes("RLChampClient");
   const counts = featured ? await entryCounts(featured.id) : null;
   const upcoming = featured ? (await getMatches(featured.id)).filter((m) => ["ready", "live", "under_review"].includes(m.status) && !m.is_bye).slice(0, 6) : [];
   const prize = featured ? fmtMoney(featured.prize_pool, featured.prize_currency, t.intl) : null;
@@ -61,6 +64,26 @@ export default async function Home({ searchParams }: { searchParams: SP }) {
       {user && (
         <div className="wrap home-today">
           <TodayPanel userId={user.id} nick={user.rl_nickname} t={t} />
+        </div>
+      )}
+
+      {!inApp && (
+        <div className="wrap">
+          <div className="app-gateway-strip">
+            <div className="stack" style={{ gap: 4, minWidth: 0 }}>
+              <span className="eyebrow" style={{ margin: 0 }}>RL CHAMP CLIENT · WINDOWS</span>
+              <strong style={{ fontSize: "1.08rem" }}>{t("Вся платформа и турнирные матчи внутри нашей программы")}</strong>
+              <span className="muted small">{t("Регистрируйтесь на сайте — дальше играйте в приложении: сетка, профиль, Пропуск, лобби и авто-.replay.")}</span>
+            </div>
+            <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
+              <Link href={user ? "/app" : "/signup?next=%2Fapp%3Fwelcome%3D1"} className="btn btn-gold">
+                {user ? t("Открыть в программе") : t("Регистрация и запуск (.exe)")}
+              </Link>
+              <Link href="/app#download" className="btn btn-ghost">
+                {t("Скачать .exe")}
+              </Link>
+            </div>
+          </div>
         </div>
       )}
 
