@@ -7,13 +7,17 @@
     <title>RL Champ Client</title>
     <link rel="stylesheet" href="./app.css" />
   </head>
-  <body>
-    <header class="top">
+  <body class="festive">
+    <canvas id="snowCanvas" aria-hidden="true"></canvas>
+    <canvas id="fxCanvas" aria-hidden="true"></canvas>
+    <div class="garland" id="garlandBar" aria-hidden="true"></div>
+
+    <header class="top" id="topBar">
       <div class="brand">
         <img class="brand-icon" src="../../assets/icon.png" alt="RL Champ" />
         <div>
           <strong>RL CHAMP</strong>
-          <small>Desktop Launcher v2.0</small>
+          <small id="brandSub">Winter Edition v2.1</small>
         </div>
       </div>
 
@@ -22,7 +26,7 @@
         <button class="icon-btn" id="btnFwd" title="Вперёд">→</button>
         <button class="icon-btn" id="btnReload" title="Обновить страницу">↻</button>
         <span class="url-pill" id="webUrlBadge">/</span>
-        <button class="btn btn-ghost btn-sm" id="btnOpenExt" title="Открыть эту страницу в обычном браузере">↗ Браузер</button>
+        <button class="btn btn-ghost btn-sm" id="btnOpenExt" title="Открыть эту страницу в браузере">↗ В браузер</button>
       </div>
 
       <div class="pills" id="statusPills"></div>
@@ -38,7 +42,7 @@
         <div class="web-frame" id="webFrame" hidden>
           <div class="web-subbar" id="webSubbar"></div>
           <div class="web-host" id="webHost">
-            <div class="web-loading muted">Загружаем RL Championship…</div>
+            <div class="muted">Загружаем RL Championship…</div>
           </div>
         </div>
       </section>

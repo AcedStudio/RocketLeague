@@ -7,6 +7,10 @@ contextBridge.exposeInMainWorld("rlClient", {
   getState: () => ipcRenderer.invoke("state:get"),
   refresh: () => ipcRenderer.invoke("state:refresh"),
   rescanDiagnostics: () => ipcRenderer.invoke("app:rescan"),
+  scanReplayHistory: () => ipcRenderer.invoke("app:scanReplays"),
+  claimDailyBonus: () => ipcRenderer.invoke("app:claimDaily"),
+  claimQuest: (ref: string) => ipcRenderer.invoke("app:claimQuest", ref),
+  toggleMiniMode: () => ipcRenderer.invoke("app:toggleMini"),
   launchRocketLeague: () => ipcRenderer.invoke("app:launchRL"),
   openDir: (dirPath: string) => ipcRenderer.invoke("app:openDir", dirPath),
   authBrowser: () => ipcRenderer.invoke("auth:browser"),
@@ -18,6 +22,7 @@ contextBridge.exposeInMainWorld("rlClient", {
   checkIn: (matchId: string) => ipcRenderer.invoke("match:checkin", matchId),
   ensureLobby: (matchId: string, custom?: { name?: string; password?: string; region?: string }) =>
     ipcRenderer.invoke("match:lobby", matchId, custom),
+  sendMatchChat: (matchId: string, message: string) => ipcRenderer.invoke("match:chat", matchId, message),
   uploadReplay: (matchId: string, swapTeams?: boolean) => ipcRenderer.invoke("match:uploadReplay", matchId, swapTeams),
   uploadReplayFile: (matchId: string, filePath: string, swapTeams?: boolean) =>
     ipcRenderer.invoke("match:uploadReplayFile", matchId, filePath, swapTeams),

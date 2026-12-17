@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import type { DiagnosticsInfo, ReplayDirProbe } from "./types";
+import { formatMapName, parseReplayHeader } from "./replay-parser";
+import type { DiagnosticsInfo, LocalReplayAnalytics, LocalReplayHistoryItem, ReplayDirProbe } from "./types";
 
 function countReplays(dir: string): number {
   try {
@@ -145,5 +146,112 @@ export function collectDiagnostics(docRoots: string[], watchedDirs: string[], cu
     sosPluginInstalled: bm.sosPluginInstalled,
     sosCfgPresent: bm.sosCfgPresent,
     rconEnabledGuess: bm.rconEnabledGuess,
+  };
+}
+
+/** Scans existing `.replay` files across detected directories to show personal history and training stats. */
+export function scanLocalReplayHistory(dirs: string[], userHints: string[], limit = 20): LocalReplayAnalytics {
+  const hints = new Set(userHints.map((x) => x.trim().toLowerCase()).filter(Boolean));
+  const files: { full: string; mtimeMs: number }[] = [];
+  const seenFiles = new Set<string>();
+
+  for (const dir of dirs) {
+    if (!dir || !fs.existsSync(dir)) continue;
+    try {
+      for (const name of fs.readdirSync(dir)) {
+        if (!name.toLowerCase().endsWith(".replay")) continue;
+        const full = path.join(dir, name);
+        const key = full.toLowerCase();
+        if (seenFiles.has(key)) continue;
+        seenFiles.add(key);
+        try {
+          const st = fs.statSync(full);
+          if (st.size >= 64) files.push({ full, mtimeMs: st.mtimeMs });
+        } catch {
+          // ignore
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  files.sort((a, b) => b.mtimeMs - a.mtimeMs);
+  const items: LocalReplayHistoryItem[] = [];
+  const mapCounts = new Map<string, number>();
+
+  for (const f of files.slice(0, limit)) {
+    try {
+      const parsed = parseReplayHeader(fs.readFileSync(f.full));
+      const mapLabel = formatMapName(parsed.mapName);
+      mapCounts.set(mapLabel, (mapCounts.get(mapLabel) ?? 0) + 1);
+
+      const humans = parsed.players.filter((p) => !p.bBot);
+      const me = humans.find((p) => {
+        const oid = p.onlineId.trim().toLowerCase();
+        const nm = p.name.trim().toLowerCase();
+        return (oid && oid !== "0" && hints.has(oid)) || (nm && hints.has(nm));
+      });
+
+      const myTeam = me ? me.team : null;
+      let won: boolean | null = null;
+      if (myTeam !== null && parsed.team0Score !== parsed.team1Score) {
+        won = myTeam === 0 ? parsed.team0Score > parsed.team1Score : parsed.team1Score > parsed.team0Score;
+      }
+
+      items.push({
+        filePath: f.full,
+        fileName: path.basename(f.full),
+        replayGuid: parsed.replayGuid || path.basename(f.full),
+        mapLabel,
+        matchType: parsed.matchType || "Private",
+        dateLabel: new Date(f.mtimeMs).toLocaleString("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }),
+        mtimeMs: f.mtimeMs,
+        durationSec: parsed.durationSec,
+        team0Score: parsed.team0Score,
+        team1Score: parsed.team1Score,
+        myTeam,
+        won,
+        myStats: me ? { goals: me.goals, assists: me.assists, saves: me.saves, shots: me.shots, score: me.score } : null,
+        players: humans.map((p) => ({
+          name: p.name,
+          team: p.team,
+          goals: p.goals,
+          assists: p.assists,
+          saves: p.saves,
+          shots: p.shots,
+          score: p.score,
+        })),
+      });
+    } catch {
+      // skip corrupt or partial replay
+    }
+  }
+
+  const resolved = items.filter((i) => i.won !== null);
+  const wins = resolved.filter((i) => i.won).length;
+  const withStats = items.filter((i) => i.myStats !== null);
+  const avg = (fn: (s: NonNullable<LocalReplayHistoryItem["myStats"]>) => number) =>
+    withStats.length ? Math.round((withStats.reduce((sum, i) => sum + fn(i.myStats!), 0) / withStats.length) * 10) / 10 : 0;
+
+  let favoriteMap: string | null = null;
+  let maxMapCount = 0;
+  for (const [m, count] of mapCounts) {
+    if (count > maxMapCount) {
+      maxMapCount = count;
+      favoriteMap = m;
+    }
+  }
+
+  return {
+    total: items.length,
+    withResult: resolved.length,
+    wins,
+    winRate: resolved.length ? Math.round((wins / resolved.length) * 100) : 0,
+    avgGoals: avg((s) => s.goals),
+    avgSaves: avg((s) => s.saves),
+    avgShots: avg((s) => s.shots),
+    favoriteMap,
+    items,
   };
 }

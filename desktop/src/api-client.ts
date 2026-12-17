@@ -1,6 +1,6 @@
 import http from "node:http";
 import { randomBytes } from "node:crypto";
-import type { ClientMatch, ClientUser, LiveTelemetry } from "./types";
+import type { ClientMatch, ClientUser, DashboardData, LiveTelemetry } from "./types";
 
 export class ApiClient {
   private pendingAuthCancel: (() => void) | null = null;
@@ -61,6 +61,31 @@ export class ApiClient {
     return this.request<{ ok: boolean; url: string }>("/api/client/web-ticket", {
       method: "POST",
       body: JSON.stringify({ next: nextPath }),
+    });
+  }
+
+  async dashboard() {
+    return this.request<DashboardData>("/api/client/dashboard");
+  }
+
+  async claimDailyBonus() {
+    return this.request<{ ok: boolean; amount: number; streak: number }>("/api/client/daily-bonus", {
+      method: "POST",
+      body: "{}",
+    });
+  }
+
+  async claimQuest(ref: string) {
+    return this.request<{ ok: boolean; xp: number; coins: number; title: string }>("/api/client/quests/claim", {
+      method: "POST",
+      body: JSON.stringify({ ref }),
+    });
+  }
+
+  async sendMatchChat(matchId: string, message: string) {
+    return this.request<{ ok: boolean }>(`/api/client/matches/${matchId}/chat`, {
+      method: "POST",
+      body: JSON.stringify({ message }),
     });
   }
 

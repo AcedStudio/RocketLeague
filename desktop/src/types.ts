@@ -10,6 +10,7 @@ export type ClientConfig = {
   soundEnabled: boolean;
   notificationsEnabled: boolean;
   minimizeToTray: boolean;
+  festiveTheme: boolean;
   selectedMatchId: string | null;
   uploadedGuids: string[];
 };
@@ -46,6 +47,13 @@ export type ClientMatchReplay = {
   created_at: string;
 };
 
+export type ClientMatchEvent = {
+  id: string;
+  actor: string | null;
+  text: string;
+  created_at: string;
+};
+
 export type ClientMatch = {
   id: string;
   competition_id: string;
@@ -77,6 +85,7 @@ export type ClientMatch = {
   lobby_region: string | null;
   replays_count: number;
   replays?: ClientMatchReplay[];
+  events?: ClientMatchEvent[];
   my_side: "home" | "away" | null;
   can_referee: boolean;
   home_players: ClientPlayerInfo[];
@@ -168,6 +177,99 @@ export type DetectedReplaySummary = {
   players: { name: string; team: number; goals: number; assists: number; saves: number; shots: number; score: number }[];
 };
 
+export type LocalReplayHistoryItem = {
+  filePath: string;
+  fileName: string;
+  replayGuid: string;
+  mapLabel: string;
+  matchType: string;
+  dateLabel: string;
+  mtimeMs: number;
+  durationSec: number;
+  team0Score: number;
+  team1Score: number;
+  myTeam: number | null;
+  won: boolean | null;
+  myStats: { goals: number; assists: number; saves: number; shots: number; score: number } | null;
+  players: { name: string; team: number; goals: number; assists: number; saves: number; shots: number; score: number }[];
+};
+
+export type LocalReplayAnalytics = {
+  total: number;
+  withResult: number;
+  wins: number;
+  winRate: number;
+  avgGoals: number;
+  avgSaves: number;
+  avgShots: number;
+  favoriteMap: string | null;
+  items: LocalReplayHistoryItem[];
+};
+
+export type DashboardQuest = {
+  key: string;
+  ref: string;
+  period: "day" | "week";
+  title: string;
+  value: number;
+  target: number;
+  xp: number;
+  coins: number;
+  done: boolean;
+  claimed: boolean;
+};
+
+export type DashboardData = {
+  wallet: { balance: number; dailyClaimed: boolean; streak: number };
+  level: { level: number; xp: number; from: number; to: number; progress: number };
+  pass: {
+    seasonKey: string;
+    seasonName: string;
+    tier: number;
+    xp: number;
+    into: number;
+    progress: number;
+    elite: boolean;
+    endsInDays: number;
+  };
+  quests: { daily: DashboardQuest[]; weekly: DashboardQuest[] };
+  card: {
+    ovr: number;
+    rating: number;
+    ratedGames: number;
+    tierName: string | null;
+    mode: string;
+    wins: number;
+    played: number;
+    winRate: number;
+    goalsFor: number;
+    bestStreak: number;
+    inForm: boolean;
+  } | null;
+  activeDuels: number;
+  competitions: {
+    id: string;
+    slug: string;
+    name: string;
+    kind: string;
+    mode: string;
+    status: string;
+    registration_deadline: string | null;
+    prize_pool: number;
+    prize_currency: string;
+    capacity: number;
+  }[];
+  leaderboard: {
+    id: string;
+    rl_nickname: string;
+    platform: string;
+    club_tag: string | null;
+    rating: number;
+    wins: number;
+    games: number;
+  }[];
+};
+
 export type RuntimeStatus = {
   rocketLeagueRunning: boolean;
   bakkesModRunning: boolean;
@@ -175,10 +277,12 @@ export type RuntimeStatus = {
   rconConnected: boolean;
   watcherActive: boolean;
   authPending: boolean;
+  miniMode: boolean;
   lastSyncedAt: string | null;
   syncError: string | null;
   lastTelemetry: LiveTelemetry | null;
   diagnostics: DiagnosticsInfo;
   recentReplays: DetectedReplaySummary[];
+  replayHistory: LocalReplayAnalytics | null;
   logs: { at: string; level: "info" | "ok" | "warn" | "err"; text: string }[];
 };

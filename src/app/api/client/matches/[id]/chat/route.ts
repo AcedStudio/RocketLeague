@@ -1,0 +1,22 @@
+import { NextResponse, after } from "next/server";
+import { authenticateClient, clientErrorResponse } from "@/lib/client-auth";
+import { postMatchChat } from "@/lib/client-matches";
+import { flushOutbox } from "@/lib/discord";
+import { flushTelegram } from "@/lib/telegram";
+
+const UUID = /^[0-9a-f-]{36}$/i;
+
+export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const user = await authenticateClient(req);
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { id } = await params;
+  if (!UUID.test(id)) return NextResponse.json({ error: "Invalid match id" }, { status: 400 });
+  const body = (await req.json().catch(() => null)) as { message?: string } | null;
+  try {
+    const res = await postMatchChat(id, user, String(body?.message ?? ""));
+    after(() => Promise.all([flushOutbox(20), flushTelegram(20)]).catch(() => {}));
+    return NextResponse.json(res);
+  } catch (err) {
+    return clientErrorResponse(err);
+  }
+}

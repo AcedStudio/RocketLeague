@@ -8,11 +8,12 @@ import { SosBridge } from "./sos-client";
 import { RconClient } from "./rcon-client";
 import { ReplayWatcher, defaultReplayDir } from "./replay-watcher";
 import { formatMapName, isPrivateTournamentReplay, mapReplayTeamsToMatch } from "./replay-parser";
-import { collectDiagnostics, discoverReplayDirs } from "./diagnostics";
+import { collectDiagnostics, discoverReplayDirs, scanLocalReplayHistory } from "./diagnostics";
 import type {
   ClientConfig,
   ClientMatch,
   ClientUser,
+  DashboardData,
   DetectedReplaySummary,
   ParsedReplay,
   RuntimeStatus,
@@ -28,6 +29,7 @@ let emitTimer: NodeJS.Timeout | null = null;
 let lastEmitAt = 0;
 let syncedWebToken: string | null = null;
 let pendingDeepLink: string | null = extractDeepLink(process.argv);
+let savedNormalBounds: { x: number; y: number; width: number; height: number; maximized: boolean } | null = null;
 
 const DEFAULT_CONFIG: ClientConfig = {
   serverUrl: "https://rlchamp.uz",
@@ -41,6 +43,7 @@ const DEFAULT_CONFIG: ClientConfig = {
   soundEnabled: true,
   notificationsEnabled: true,
   minimizeToTray: true,
+  festiveTheme: true,
   selectedMatchId: null,
   uploadedGuids: [],
 };
@@ -48,6 +51,7 @@ const DEFAULT_CONFIG: ClientConfig = {
 let config: ClientConfig = { ...DEFAULT_CONFIG };
 let user: ClientUser | null = null;
 let matches: ClientMatch[] = [];
+let dashboard: DashboardData | null = null;
 
 const status: RuntimeStatus = {
   rocketLeagueRunning: false,
@@ -56,6 +60,7 @@ const status: RuntimeStatus = {
   rconConnected: false,
   watcherActive: false,
   authPending: false,
+  miniMode: false,
   lastSyncedAt: null,
   syncError: null,
   lastTelemetry: null,
@@ -70,6 +75,7 @@ const status: RuntimeStatus = {
     rconEnabledGuess: null,
   },
   recentReplays: [],
+  replayHistory: null,
   logs: [],
 };
 
@@ -125,7 +131,7 @@ function emitStateNow() {
     emitTimer = null;
   }
   if (win && !win.isDestroyed()) {
-    win.webContents.send("state:update", { config, user, matches, status });
+    win.webContents.send("state:update", { config, user, matches, dashboard, status });
   }
 }
 
@@ -209,6 +215,16 @@ function recordRecentReplay(entry: DetectedReplaySummary) {
   emitState();
 }
 
+function refreshReplayHistory() {
+  const dirs = discoverReplayDirs(getDocRoots(), config.replayDir)
+    .filter((d) => d.exists)
+    .map((d) => d.path);
+  const hints = user
+    ? [user.epic_id ?? "", user.epic_username ?? "", user.rl_nickname, user.rl_id].filter(Boolean)
+    : [];
+  status.replayHistory = scanLocalReplayHistory(dirs, hints, 20);
+}
+
 async function uploadReplayForMatch(match: ClientMatch, parsed: ParsedReplay, swapTeams?: boolean) {
   if (!config.token) throw new Error("Сначала войдите в аккаунт RL Championship");
   const guid = parsed.replayGuid || `file-${Date.now()}`;
@@ -262,6 +278,7 @@ async function uploadReplayForMatch(match: ClientMatch, parsed: ParsedReplay, sw
   saveConfig();
   addLog("ok", res.message);
   notifyUser("ok", "Результат отправлен из .replay", res.message, true);
+  refreshReplayHistory();
   await refreshAccountAndMatches();
   return res;
 }
@@ -299,6 +316,7 @@ const watcher = new ReplayWatcher(
     };
 
     addLog("info", `Обнаружен .replay: ${fileName} (${parsed.team0Score}:${parsed.team1Score} · ${mapLabel})`);
+    refreshReplayHistory();
 
     if (parsed.team0Score === parsed.team1Score) {
       addLog("info", `Реплей ${fileName} (${parsed.team0Score}:${parsed.team1Score}) пропущен — ничья или отменённая игра.`);
@@ -404,12 +422,15 @@ function detectMatchNotifications(prev: ClientMatch[], next: ClientMatch[]) {
       const oppNow = m.my_side === "home" ? m.away_checkin_at : m.home_checkin_at;
       if (!oppPrev && oppNow) {
         const oppName = m.my_side === "home" ? m.away_name : m.home_name;
-        notifyUser(
-          "ok",
-          `Соперник на месте (${oppName || `#${m.number}`})`,
-          "Соперник прошёл чек-ин и готов играть!",
-          true,
-        );
+        notifyUser("ok", `Соперник на месте (${oppName || `#${m.number}`})`, "Соперник прошёл чек-ин и готов играть!", true);
+      }
+    }
+
+    const oldIds = new Set((old.events ?? []).map((e) => e.id));
+    for (const ev of m.events ?? []) {
+      if (oldIds.has(ev.id)) continue;
+      if (ev.actor && user && ev.actor !== user.rl_nickname && ev.text.startsWith("Сообщение:")) {
+        notifyUser("info", `Сообщение в матче #${m.number} (${ev.actor})`, ev.text.replace(/^Сообщение:\s*/, ""), true);
       }
     }
   }
@@ -419,21 +440,28 @@ async function refreshAccountAndMatches() {
   if (!config.token) {
     user = null;
     matches = [];
+    dashboard = null;
     status.syncError = null;
     emitState();
     return;
   }
   try {
     const prevMatches = matches;
-    const me = await api.me();
+    const [me, matchList, dash] = await Promise.all([
+      api.me(),
+      api.matches(),
+      api.dashboard().catch(() => dashboard),
+    ]);
     user = me.user;
-    matches = await api.matches();
+    matches = matchList;
+    dashboard = dash ?? null;
     status.lastSyncedAt = new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     status.syncError = null;
     if (!config.selectedMatchId || !matches.some((m) => m.id === config.selectedMatchId)) {
       config.selectedMatchId = (matches.find((m) => m.status === "live") ?? matches[0])?.id ?? null;
       saveConfig();
     }
+    if (!status.replayHistory) refreshReplayHistory();
     detectMatchNotifications(prevMatches, matches);
   } catch (err) {
     status.syncError = (err as Error).message;
@@ -514,7 +542,7 @@ function ensureWebView(): WebContentsView {
     },
   });
   const baseUa = win?.webContents.getUserAgent() || "Mozilla/5.0";
-  webView.webContents.setUserAgent(`${baseUa} RLChampClient/2.0`);
+  webView.webContents.setUserAgent(`${baseUa} RLChampClient/2.1`);
   webView.setVisible(false);
 
   const wc = webView.webContents;
@@ -524,9 +552,7 @@ function ensureWebView(): WebContentsView {
   wc.on("did-navigate-in-page", emitWebNav);
   wc.on("page-title-updated", emitWebNav);
   wc.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//i.test(url)) {
-      void shell.openExternal(url);
-    }
+    if (/^https?:\/\//i.test(url)) void shell.openExternal(url);
     return { action: "deny" };
   });
 
@@ -568,6 +594,37 @@ function showWindow() {
   win.focus();
 }
 
+function toggleMiniWindow() {
+  if (!win) return;
+  if (!status.miniMode) {
+    const maximized = win.isMaximized();
+    if (maximized) win.unmaximize();
+    const b = win.getBounds();
+    savedNormalBounds = { ...b, maximized };
+    webView?.setVisible(false);
+    win.setMinimumSize(360, 260);
+    win.setBounds({ x: b.x, y: b.y, width: 420, height: 325 });
+    win.setAlwaysOnTop(true, "floating");
+    status.miniMode = true;
+  } else {
+    win.setAlwaysOnTop(false);
+    win.setMinimumSize(980, 660);
+    if (savedNormalBounds) {
+      win.setBounds({
+        x: savedNormalBounds.x,
+        y: savedNormalBounds.y,
+        width: savedNormalBounds.width,
+        height: savedNormalBounds.height,
+      });
+      if (savedNormalBounds.maximized) win.maximize();
+    } else {
+      win.setSize(1320, 860);
+    }
+    status.miniMode = false;
+  }
+  emitState();
+}
+
 async function handleDeepLink(rawUrl: string) {
   showWindow();
   let u: URL;
@@ -599,7 +656,7 @@ async function handleDeepLink(rawUrl: string) {
       await refreshAccountAndMatches();
       addLog("ok", `Вход с сайта выполнен: ${exchanged.user.rl_nickname}`);
       notifyUser("ok", "RL Champ Client подключён!", `Добро пожаловать, ${exchanged.user.rl_nickname}`, true);
-      win?.webContents.send("app:deeplink", { tab: "matches" });
+      win?.webContents.send("app:deeplink", { tab: "hub" });
     } catch (err) {
       addLog("err", `Ошибка deep-link входа: ${(err as Error).message}`);
       notifyUser("err", "Ошибка входа с сайта", (err as Error).message);
@@ -607,7 +664,7 @@ async function handleDeepLink(rawUrl: string) {
   } else if (action === "open") {
     const p = u.searchParams.get("path") || "/";
     if (p.startsWith("/")) {
-      win?.webContents.send("app:deeplink", { tab: "web", path: p });
+      win?.webContents.send("app:deeplink", { tab: "platform", path: p });
     }
   } else if (action === "match") {
     const matchId = u.pathname.replace(/^\/+/, "") || u.searchParams.get("id") || "";
@@ -626,7 +683,7 @@ function createWindow() {
     height: 860,
     minWidth: 980,
     minHeight: 660,
-    backgroundColor: "#050d1d",
+    backgroundColor: "#040d1b",
     icon: loadBrandIcon(),
     title: "RL Champ Client",
     webPreferences: {
@@ -648,7 +705,7 @@ function createWindow() {
 function createTray() {
   const icon = loadBrandIcon().resize({ width: 16, height: 16 });
   tray = new Tray(icon);
-  tray.setToolTip("RL Champ Client — Турнирный лаунчер");
+  tray.setToolTip("RL Champ Client — Зимний лаунчер");
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: "Открыть RL Champ Client", click: showWindow },
@@ -669,19 +726,46 @@ function createTray() {
 function setupIpc() {
   ipcMain.handle("state:get", () => {
     refreshDiagnostics();
-    return { config, user, matches, status };
+    if (!status.replayHistory) refreshReplayHistory();
+    return { config, user, matches, dashboard, status };
   });
   ipcMain.handle("state:refresh", async () => {
     refreshDiagnostics();
+    refreshReplayHistory();
     await Promise.all([refreshAccountAndMatches(), pollProcesses()]);
-    return { config, user, matches, status };
+    return { config, user, matches, dashboard, status };
   });
   ipcMain.handle("app:rescan", async () => {
     refreshDiagnostics();
+    refreshReplayHistory();
     await pollProcesses();
-    addLog("info", "Диагностика системы и папок .replay обновлена");
+    addLog("info", "Диагностика системы и .replay обновлены");
     emitState();
     return status.diagnostics;
+  });
+  ipcMain.handle("app:scanReplays", async () => {
+    refreshReplayHistory();
+    emitState();
+    return status.replayHistory;
+  });
+
+  ipcMain.handle("app:claimDaily", async () => {
+    const res = await api.claimDailyBonus();
+    addLog("ok", `Бонус дня получен: +${res.amount} монет (серия ${res.streak} дн.)`);
+    await refreshAccountAndMatches();
+    return res;
+  });
+
+  ipcMain.handle("app:claimQuest", async (_e, ref: string) => {
+    const res = await api.claimQuest(ref);
+    addLog("ok", `Квест выполнен: +${res.xp} XP и +${res.coins} монет`);
+    await refreshAccountAndMatches();
+    return res;
+  });
+
+  ipcMain.handle("app:toggleMini", () => {
+    toggleMiniWindow();
+    return { miniMode: status.miniMode };
   });
 
   ipcMain.handle("app:launchRL", async () => {
@@ -762,6 +846,7 @@ function setupIpc() {
     syncedWebToken = null;
     user = null;
     matches = [];
+    dashboard = null;
     status.authPending = false;
     status.syncError = null;
     if (webView) {
@@ -791,6 +876,7 @@ function setupIpc() {
     if (res.canceled || !res.filePaths[0]) return null;
     config.replayDir = res.filePaths[0];
     refreshDiagnostics();
+    refreshReplayHistory();
     saveConfig();
     emitState();
     addLog("ok", `Выбрана папка .replay: ${config.replayDir}`);
@@ -800,7 +886,6 @@ function setupIpc() {
   ipcMain.handle("match:checkin", async (_e, matchId: string) => {
     const res = await api.checkIn(matchId);
     addLog("ok", res.message);
-    notifyUser("ok", "Чек-ин подтверждён", res.message);
     await refreshAccountAndMatches();
     return res;
   });
@@ -808,7 +893,12 @@ function setupIpc() {
   ipcMain.handle("match:lobby", async (_e, matchId: string, custom?: { name?: string; password?: string; region?: string }) => {
     const res = await api.ensureLobby(matchId, custom);
     addLog("ok", `Лобби готово: ${res.lobby.lobby_name} / ${res.lobby.lobby_password}`);
-    notifyUser("ok", "Лобби создано", `Комната: ${res.lobby.lobby_name} · Пароль: ${res.lobby.lobby_password}`);
+    await refreshAccountAndMatches();
+    return res;
+  });
+
+  ipcMain.handle("match:chat", async (_e, matchId: string, message: string) => {
+    const res = await api.sendMatchChat(matchId, message);
     await refreshAccountAndMatches();
     return res;
   });
@@ -921,6 +1011,7 @@ if (!gotSingleLock) {
     sos.start();
     void pollProcesses();
     await refreshAccountAndMatches();
+    refreshReplayHistory();
 
     if (pendingDeepLink) {
       const link = pendingDeepLink;

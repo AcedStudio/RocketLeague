@@ -8,6 +8,7 @@ import { validateSeries, type GameScore } from "./engine/results";
 import { submitReport, refereeResult, userSide } from "./tournament";
 import { notifyEntries, matchEvent } from "./notify";
 import { checkinWindow } from "./scheduling";
+import { interpolate } from "./i18n/core";
 import type { Match } from "./data";
 
 export type ClientPlayerInfo = {
@@ -54,6 +55,13 @@ export type ClientMatchReplay = {
   created_at: string;
 };
 
+export type ClientMatchEvent = {
+  id: string;
+  actor: string | null;
+  text: string;
+  created_at: string;
+};
+
 export type ClientMatch = {
   id: string;
   competition_id: string;
@@ -86,6 +94,7 @@ export type ClientMatch = {
   live_state: LiveTelemetry | null;
   replays_count: number;
   replays: ClientMatchReplay[];
+  events: ClientMatchEvent[];
   my_side: "home" | "away" | null;
   can_referee: boolean;
   home_players: ClientPlayerInfo[];
@@ -191,6 +200,36 @@ export async function getClientMatches(user: User): Promise<ClientMatch[]> {
     replaysByMatch.set(rp.match_id, list);
   }
 
+  const eventRows = await q<{
+    id: string;
+    match_id: string;
+    actor: string | null;
+    text: string;
+    params: Record<string, string | number> | null;
+    created_at: Date;
+  }>(
+    `select e.id::text, e.match_id, u.rl_nickname as actor, e.text, e.params, e.created_at
+       from match_events e
+       left join users u on u.id = e.actor_id
+      where e.match_id = any($1::uuid[])
+      order by e.created_at desc
+      limit 250`,
+    [matchIds],
+  );
+  const eventsByMatch = new Map<string, ClientMatchEvent[]>();
+  for (const ev of eventRows) {
+    const arr = eventsByMatch.get(ev.match_id) ?? [];
+    if (arr.length >= 14) continue;
+    arr.push({
+      id: ev.id,
+      actor: ev.actor,
+      text: interpolate(ev.text, ev.params ?? undefined),
+      created_at: new Date(ev.created_at).toISOString(),
+    });
+    eventsByMatch.set(ev.match_id, arr);
+  }
+  for (const arr of eventsByMatch.values()) arr.reverse();
+
   return rows.map((r) => {
     const homePlayers = r.home_entry_id ? byEntry.get(r.home_entry_id) ?? [] : [];
     const awayPlayers = r.away_entry_id ? byEntry.get(r.away_entry_id) ?? [] : [];
@@ -232,6 +271,7 @@ export async function getClientMatches(user: User): Promise<ClientMatch[]> {
       live_state: r.live_state,
       replays_count: r.replays_count,
       replays: replaysByMatch.get(r.id) ?? [],
+      events: eventsByMatch.get(r.id) ?? [],
       my_side: mySide,
       can_referee: canReferee(user, { referee_user_id: r.referee_user_id }),
       home_players: homePlayers,
@@ -280,6 +320,27 @@ export async function ensureMatchLobby(
     { n: m.number, name, pass: password },
   );
   return { lobby_name: name, lobby_password: password, lobby_region: region };
+}
+
+export async function postMatchChat(matchId: string, user: User, message: string) {
+  const { m, side } = await authorizeMatchActor(matchId, user);
+  const clean = message.trim();
+  if (!clean || clean.length > 240) {
+    throw new FormError("Введите сообщение (от 1 до 240 символов)");
+  }
+  await matchEvent(undefined, matchId, user.id, "Сообщение: {msg}", { msg: clean });
+  const targetEntry = side === "home" ? m.away_entry_id : side === "away" ? m.home_entry_id : null;
+  if (targetEntry) {
+    await notifyEntries(
+      undefined,
+      [targetEntry],
+      "Матч #{n}: сообщение от {nick}",
+      "{msg}",
+      `/match/${matchId}`,
+      { n: m.number, nick: user.rl_nickname, msg: clean },
+    );
+  }
+  return { ok: true };
 }
 
 export async function pushLiveTelemetry(matchId: string, user: User, telemetry: LiveTelemetry) {

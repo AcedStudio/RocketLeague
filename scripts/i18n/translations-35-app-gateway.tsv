@@ -28,3 +28,8 @@ RL Champ Client — программа для ПК	RL Champ Client — kompyuter
 Турниры, рейтинг ELO, профиль с Epic Verified, Боевой пропуск, дуэли, прогнозы и магазин прямо в окне программы.	Turnirlar, ELO reytingi, Epic Verified profili, Battle Pass, duellar, prognozlar va do‘kon to‘g‘ridan-to‘g‘ri dastur oynasida.	Tournaments, ELO leaderboard, Epic Verified profile, Battle Pass, duels, predictions, and shop right inside the app.
 Уведомления о сопернике, готовое имя и пароль закрытого матча и живой эфир через BakkesMod SOS.	Raqib haqida bildirishnomalar, tayyor yopiq o‘yin nomi/paroli va BakkesMod SOS orqali jonli efir.	Opponent alerts, ready private match lobby credentials, and live scores via BakkesMod SOS.
 Ссылка входа истекла	Kirish havolasining muddati tugadi	Sign-in link expired
+Сообщение: {msg}	Xabar: {msg}	Message: {msg}
+Введите сообщение (от 1 до 240 символов)	Xabar kiriting (1 dan 240 belgigacha)	Enter a message (1 to 240 characters)
+Матч #{n}: сообщение от {nick}	O‘yin #{n}: {nick} dan xabar	Match #{n}: message from {nick}
+{msg}	{msg}	{msg}
+Задание не указано	Topshiriq ko‘rsatilmagan	Quest reference is required
